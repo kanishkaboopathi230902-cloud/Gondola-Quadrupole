@@ -123,13 +123,17 @@
   <div class="topbar">
     <div class="card title-card">
       <div>
-        <h1>Limited Energy Management — Hard</h1>
-        <div class="sub">Faster drain &amp; slower recharge — pulse 1 / 2 / 3 only as ions cross each sheave</div>
+        <h1>Energy + Gravity Rotation</h1>
+        <div class="sub">Pulse 1 / 2 / 3 to conserve energy — gravity shifts 90° CW after every 5th toggle</div>
       </div>
       <a href="index.html" class="btn">← Starter</a>
     </div>
 
     <div class="card stats-card">
+      <div class="stat">
+        <span class="stat-label">Gravity (5-Act)</span>
+        <span id="statGrav" class="stat-val" style="color:#162636;">↓ 0/5</span>
+      </div>
       <div class="stat">
         <span class="stat-label">Time Left</span>
         <span id="statTime" class="stat-val good">45.0s</span>
@@ -196,9 +200,23 @@
     let emitTimer = 0;
     let hits = 0, losses = 0;
 
+    const GRAV = [
+      { sym: '↓', gx: 0,  gy: 1  },
+      { sym: '←', gx: -1, gy: 0  },
+      { sym: '↑', gx: 0,  gy: -1 },
+      { sym: '→', gx: 1,  gy: 0  },
+    ];
+    let gravIdx = 0;
+    let actionCount = 0;
+
     function toggleSheave(id) {
       if (energy <= 0 && !sheaves[id].active) return;
       sheaves[id].active = !sheaves[id].active;
+      actionCount++;
+      if (actionCount >= 5) {
+        actionCount = 0;
+        gravIdx = (gravIdx + 1) % 4;
+      }
       syncUI();
     }
 
@@ -215,6 +233,7 @@
       const fill = document.getElementById('batFill');
       fill.style.width = ePct + '%';
       fill.style.background = ePct <= 20 ? '#e11d48' : (ePct <= 45 ? '#d97706' : '#0f766e');
+      document.getElementById('statGrav').textContent = `${GRAV[gravIdx].sym} ${actionCount}/5`;
       const tEl = document.getElementById('statTime');
       tEl.textContent = timeLeft.toFixed(1) + 's';
       tEl.className = 'stat-val ' + (timeLeft <= 10 ? 'danger' : (timeLeft <= 20 ? 'warn' : 'good'));
@@ -226,7 +245,7 @@
       document.getElementById('sh' + sh.id).addEventListener('click', () => toggleSheave(sh.id));
     });
     document.getElementById('resetBtn').addEventListener('click', () => {
-      energy = 100; timeLeft = 45.0; ended = false; hits = 0; losses = 0; ions = [];
+      energy = 100; timeLeft = 45.0; ended = false; hits = 0; losses = 0; ions = []; gravIdx = 0; actionCount = 0;
       sheaves.forEach((s) => { s.active = false; });
       syncUI();
     });
@@ -268,12 +287,13 @@
         spawnIon();
       }
 
-      const duDt = 128 / Math.max(400, tubeX(1) - tubeX(0));
+      const g = GRAV[gravIdx];
+      const duDt = (128 + g.gx * 26) / Math.max(400, tubeX(1) - tubeX(0));
       for (let i = ions.length - 1; i >= 0; i--) {
         const ion = ions[i];
         ion.u += duDt * dt;
 
-        let acc = Math.sin(ion.u * Math.PI * 1.9 - 0.35) * 26;
+        let acc = Math.sin(ion.u * Math.PI * 1.9 - 0.35) * 26 + g.gy * 22;
         for (const sh of sheaves) {
           if (!sh.active) continue;
           const dist = Math.abs(ion.u - sh.u);
