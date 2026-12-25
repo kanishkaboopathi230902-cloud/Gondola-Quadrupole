@@ -203,6 +203,10 @@
           <span id="gravText">Down · 0/5</span>
         </div>
         <div class="stat">
+          <span class="stat-label">Bonus Target</span>
+          <span id="statBonus" class="stat-val alpha">Alpha (×2)</span>
+        </div>
+        <div class="stat">
           <span class="stat-label">Energy</span>
           <span id="statEnergy" class="stat-val">100%</span>
         </div>
@@ -399,6 +403,10 @@
       if (paused || gameOver) return;
       simTime += dt;
       const ws = windSpeed();
+      const activeTarget = Math.floor(simTime / 12) % 2 === 0 ? 'alpha' : 'beta';
+      const bonusEl = document.getElementById('statBonus');
+      bonusEl.textContent = activeTarget === 'alpha' ? 'Alpha (×2)' : 'Beta (×2)';
+      bonusEl.className = 'stat-val ' + activeTarget;
 
       const load = sheaves.reduce((sum, s) => sum + s.strength / 100, 0);
       if (load > 2.0) {
@@ -479,11 +487,12 @@
         }
 
         if (ion.u >= 1) {
+          const pts = ion.lane === activeTarget ? 2 : 1;
           if (ion.lane === 'alpha') {
-            hitsA = Math.min(TARGET_HITS, hitsA + 1);
+            hitsA = Math.min(TARGET_HITS, hitsA + pts);
             spawnSparks(px, py, '#0284c7');
           } else {
-            hitsB = Math.min(TARGET_HITS, hitsB + 1);
+            hitsB = Math.min(TARGET_HITS, hitsB + pts);
             spawnSparks(px, py, '#6d28d9');
           }
           ions.splice(i, 1);
