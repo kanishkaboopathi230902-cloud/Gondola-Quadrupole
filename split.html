@@ -106,8 +106,8 @@
   <div class="topbar">
     <div class="card title-card">
       <div>
-        <h1>Split Tube Lanes</h1>
-        <div class="sub">Alternate the quadrupole field (Space) to distribute ions evenly into Upper &amp; Lower lanes</div>
+        <h1>Split Tube Lanes — Restricted Dual-Group</h1>
+        <div class="sub">Route blue ions to Upper (Alpha) &amp; violet ions to Lower (Beta) through narrow lane chokes</div>
       </div>
       <a href="index.html" class="btn">← Starter</a>
     </div>
@@ -118,12 +118,12 @@
         <span id="fieldLabel" class="stat-val" style="color:#0284c7;">N–S · Upper</span>
       </div>
       <div class="stat">
-        <span class="stat-label">Alpha (Upper)</span>
-        <span id="statA" class="stat-val" style="color:#0284c7;">0</span>
+        <span class="stat-label">Matched</span>
+        <span id="statA" class="stat-val" style="color:#0f766e;">0</span>
       </div>
       <div class="stat">
-        <span class="stat-label">Beta (Lower)</span>
-        <span id="statB" class="stat-val" style="color:#6d28d9;">0</span>
+        <span class="stat-label">Mismatched</span>
+        <span id="statB" class="stat-val" style="color:#e11d48;">0</span>
       </div>
     </div>
   </div>
@@ -206,8 +206,15 @@
       if (e.code === 'Space') { e.preventDefault(); toggleField(); }
     });
 
+    function laneHalfWidth(u, lane) {
+      if (lane === 'main') return HALF_M;
+      const choke = Math.exp(-Math.pow((u - 0.72) / 0.08, 2)) * 10;
+      return Math.max(14, HALF_B - choke);
+    }
+
     function spawnIon() {
-      ions.push({ u: 0, d: (Math.random() - 0.5) * 14, vd: (Math.random() - 0.5) * 16, lane: 'main', trail: [] });
+      const group = Math.random() < 0.5 ? 'alpha' : 'beta';
+      ions.push({ u: 0, d: (Math.random() - 0.5) * 14, vd: (Math.random() - 0.5) * 16, lane: 'main', group, trail: [] });
     }
 
     function update(dt) {
@@ -228,18 +235,25 @@
           ion.d *= 0.6;
         }
 
-        // Focus gently inside branch
+        // Focus gently inside branch; narrow choke enforces alignment
         ion.vd += (-9 * ion.d) * dt;
         ion.vd *= Math.pow(0.86, dt);
         ion.d += ion.vd * dt;
 
         const lane = ion.lane === 'main' ? 'alpha' : ion.lane;
+        const hw = laneHalfWidth(ion.u, ion.lane);
+        if (Math.abs(ion.d) >= hw - 2) {
+          countB++;
+          ions.splice(i, 1);
+          syncUI();
+          continue;
+        }
         const cx = tubeX(ion.u), cy = laneY(ion.u, lane), ang = laneSlope(ion.u, lane);
         ion.trail.push({ x: cx - Math.sin(ang) * ion.d, y: cy + Math.cos(ang) * ion.d });
         if (ion.trail.length > 12) ion.trail.shift();
 
         if (ion.u >= 1) {
-          if (ion.lane === 'alpha') countA++; else countB++;
+          if (ion.lane === ion.group) countA++; else countB++;
           ions.splice(i, 1);
           syncUI();
         }
@@ -295,7 +309,7 @@
       ctx.fillText(routeUpper ? '↗' : '↘', sx, sy);
 
       for (const ion of ions) {
-        const col = ion.lane === 'beta' ? '#6d28d9' : '#0284c7';
+        const col = ion.group === 'beta' ? '#6d28d9' : '#0284c7';
         if (ion.trail.length > 1) {
           ctx.beginPath(); ctx.moveTo(ion.trail[0].x, ion.trail[0].y);
           for (let i = 1; i < ion.trail.length; i++) ctx.lineTo(ion.trail[i].x, ion.trail[i].y);
