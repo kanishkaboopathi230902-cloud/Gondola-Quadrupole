@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gondola-Quadrupole — Guided Starter Stage</title>
+  <style>
+    :root {
+      --bg-top: #cfe4f5;
+      --bg-mid: #e6f0f7;
+      --bg-bot: #f4f7f9;
+      --ink: #1a2b3c;
+      --muted: #52677d;
+      --panel: rgba(255, 255, 255, 0.88);
+      --border: rgba(26, 43, 60, 0.14);
+      --accent: #0f766e;
+      --accent-soft: #ccfbf1;
+      --amber: #d97706;
+      --rose: #e11d48;
+      --sky: #0284c7;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      color: var(--ink);
+      background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 58%, var(--bg-bot) 100%);
+      overflow: hidden;
+    }
+
+    #app {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+
+    /* Top HUD */
+    .topbar {
+      position: absolute;
+      top: 14px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: none;
+    }
+
+    .card {
+      pointer-events: auto;
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 6px 20px rgba(15, 35, 55, 0.08);
+    }
+
+    .title-card {
+      padding: 10px 16px;
+    }
+    .title-card h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .title-card .sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .stats-card {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      padding: 10px 16px;
+      font-size: 12px;
+    }
+    .stat {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+    }
+    .stat-label {
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .stat-val {
+      font-size: 18px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
+    }
+    .stat-val.good { color: var(--accent); }
+    .stat-val.warn { color: var(--amber); }
+
+    /* Guide banner */
+    .guide-card {
+      position: absolute;
+      top: 76px;
+      left: 16px;
+      max-width: 390px;
+      padding: 12px 15px;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .guide-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+    .step-pill {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 2px 8px;
+      border-radius: 999px;
+      letter-spacing: 0.02em;
+    }
+    .guide-actions {
+      display: flex;
+      gap: 6px;
+    }
+    .guide-msg { margin: 0; color: var(--ink); }
+    .guide-done {
+      margin-top: 8px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: var(--accent-soft);
+      color: #065f5b;
+      font-weight: 600;
+      font-size: 12px;
+      display: none;
+    }
+    .guide-done.show { display: block; }
+
+    /* Bottom Control Dock */
+    .dock {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 16px;
+      flex-wrap: wrap;
+      max-width: calc(100vw - 32px);
+    }
+
+    .sheave-tabs {
+      display: flex;
+      gap: 6px;
+    }
+    .tab-btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--ink);
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+    .tab-btn:hover { border-color: var(--sky); }
+    .tab-btn.active {
+      background: var(--ink);
+      color: #fff;
+      border-color: var(--ink);
+    }
+
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      border-left: 1px solid var(--border);
+      padding-left: 14px;
+    }
+    .ctrl-group label {
+      color: var(--muted);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .ctrl-group input[type="range"] {
+      width: 128px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .mono {
+      font-variant-numeric: tabular-nums;
+      font-weight: 700;
+      min-width: 44px;
+      text-align: right;
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--ink);
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+    .btn:hover { background: #f1f5f9; border-color: rgba(26,43,60,0.28); }
+    .btn.primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .btn.primary:hover { background: #0d625b; }
+    .btn.pol-pos { color: var(--sky); border-color: rgba(2, 132, 199, 0.35); background: #f0f9ff; }
+    .btn.pol-neg { color: var(--amber); border-color: rgba(217, 119, 6, 0.35); background: #fffbeb; }
+    .btn-sm { padding: 3px 8px; font-size: 11px; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <canvas id="scene"></canvas>
+
+    <div class="topbar">
+      <div class="card title-card">
+        <h1>Gondola-Quadrupole · Starter Stage</h1>
+        <div class="sub">Calm Alpine Tramway Section — Cable-Sheave Focusing Practice</div>
+      </div>
+      <div class="card stats-card">
+        <div class="stat">
+          <span class="stat-label">Transmission</span>
+          <span id="statTrans" class="stat-val warn">0%</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Focused Hits</span>
+          <span id="statHits" class="stat-val">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Wall Losses</span>
+          <span id="statLoss" class="stat-val">0</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card guide-card">
+      <div class="guide-header">
+        <span id="stepPill" class="step-pill">Step 1 of 4</span>
+        <div class="guide-actions">
+          <button id="prevStep" class="btn btn-sm" title="Previous step">←</button>
+          <button id="nextStep" class="btn btn-sm" title="Next step">→</button>
+        </div>
+      </div>
+      <p id="guideMsg" class="guide-msg"></p>
+      <div id="guideDone" class="guide-done">
+        Stage complete! Ions are gliding cleanly across the calm tramway span. Feel free to experiment or reset.
+      </div>
+    </div>
+
+    <div class="card dock">
+      <div class="sheave-tabs" id="sheaveTabs"></div>
+
+      <div class="ctrl-group">
+        <label for="strengthRange">Focus k</label>
+        <input id="strengthRange" type="range" min="0" max="100" step="1" value="0" />
+        <span id="strengthVal" class="mono">0.00</span>
+      </div>
+
+      <div class="ctrl-group">
+        <label>Mode</label>
+        <button id="polBtn" class="btn pol-pos">F · Focusing</button>
+      </div>
+
+      <div class="ctrl-group">
+        <label for="driftRange">Drift</label>
+        <input id="driftRange" type="range" min="60" max="180" step="5" value="110" />
+      </div>
+
+      <div class="ctrl-group">
+        <button id="pauseBtn" class="btn">Pause</button>
+        <button id="presetBtn" class="btn">Auto-Tune</button>
+        <button id="resetBtn" class="btn primary">Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('scene');
+    const ctx = canvas.getContext('2d');
+
+    let W = 1280;
+    let H = 720;
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth;
+      H = window.innerHeight;
+      canvas.width = Math.floor(W * dpr);
+      canvas.height = Math.floor(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // Winding beam tube centerline normalized coordinates (0..1)
+    const TUBE_HALF_WIDTH = 34; // px
+    function tubeCenterY(u) {
+      // Gentle calm S-curve across the valley section
+      const base = H * 0.50;
+      const amp = Math.min(H * 0.14, 105);
+      return base + Math.sin(u * Math.PI * 2 - 0.35) * amp * 0.72 + Math.sin(u * Math.PI) * -20;
+    }
+
+    function tubeSlope(u) {
+      const eps = 0.002;
+      const x1 = tubeX(u - eps), y1 = tubeCenterY(u - eps);
+      const x2 = tubeX(u + eps), y2 = tubeCenterY(u + eps);
+      return Math.atan2(y2 - y1, x2 - x1);
+    }
+
+    function tubeX(u) {
+      const padL = Math.max(85, W * 0.08);
+      const padR = Math.max(85, W * 0.08);
+      return padL + u * (W - padL - padR);
+    }
+
+    // Aerial tramway support cable y(u) above the tube
+    function cableY(u) {
+      const startY = H * 0.24;
+      const endY = H * 0.19;
+      const sag = Math.sin(u * Math.PI) * 58;
+      return startY + (endY - startY) * u + sag;
+    }
+
+    // Three cable-sheave quadrupoles along the calm span
+    const sheaves = [
+      { id: 0, name: 'Sheave 1', u: 0.25, strength: 0, polarity: 1, radiusU: 0.085, color: '#0284c7' },
+      { id: 1, name: 'Sheave 2', u: 0.50, strength: 0, polarity: -1, radiusU: 0.085, color: '#d97706' },
+      { id: 2, name: 'Sheave 3', u: 0.75, strength: 0, polarity: 1, radiusU: 0.085, color: '#0f766e' },
+    ];
+
+    let selectedId = 0;
+    let driftSpeed = 110; // px/s equivalent along u
+    let paused = false;
+    let stageComplete = false;
+    let currentStep = 0;
+
+    const steps = [
+      {
+        pill: 'Step 1 of 4',
+        text: 'Watch the drifting ions leave the Valley Injector. With all cable-sheave quadrupoles off, they drift into the winding tube walls.',
+        done: () => sheaves[0].strength >= 25
+      },
+      {
+        pill: 'Step 2 of 4',
+        text: 'Click Sheave 1 (or use the tab below) and raise its Focus k above 0.45 in Focusing mode (F) to bend the beam inward.',
+        done: () => sheaves[0].strength >= 45 && sheaves[0].polarity === 1
+      },
+      {
+        pill: 'Step 3 of 4',
+        text: 'Select Sheave 2 and tune its strength to at least 0.35. Try toggling Focusing (F) vs Defocusing (D) to see how an alternating pair shapes the beam.',
+        done: () => sheaves[1].strength >= 35
+      },
+      {
+        pill: 'Step 4 of 4',
+        text: 'Now tune Sheave 3 so the ions arrive cleanly at the Summit Collector and hold transmission at 75% or higher.',
+        done: () => getTransmissionPct() >= 75 && totalResolved >= 8
+      }
+    ];
+
+    // Simulation state
+    const ions = [];
+    const sparks = [];
+    let emitTimer = 0;
+    let hits = 0;
+    let losses = 0;
+    let totalResolved = 0;
+    const recentOutcomes = []; // rolling window of 1 (hit) or 0 (loss)
+
+    function recordOutcome(ok) {
+      totalResolved++;
+      if (ok) hits++; else losses++;
+      recentOutcomes.push(ok ? 1 : 0);
+      if (recentOutcomes.length > 24) recentOutcomes.shift();
+    }
+
+    function getTransmissionPct() {
+      if (recentOutcomes.length === 0) return 0;
+      const sum = recentOutcomes.reduce((a, b) => a + b, 0);
+      return Math.round((sum / recentOutcomes.length) * 100);
+    }
+
+    function spawnIon() {
+      // Gentle transverse offset & divergence so unfocused ions hit walls
+      const offset = (Math.random() - 0.5) * 18;
+      const slope = (Math.random() - 0.5) * 0.9 + (offset >= 0 ? 0.32 : -0.32);
+      ions.push({
+        u: 0,
+        d: offset,       // perpendicular offset from tube centerline (px)
+        vd: slope * 48,  // transverse velocity (px/s)
+        trail: [],
+        hue: 192 + Math.random() * 20
+      });
+    }
+
+    function spawnSparks(x, y, color) {
+      for (let i = 0; i < 6; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 25 + Math.random() * 65;
+        sparks.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 0.45, maxLife: 0.45, color });
+      }
+    }
+
+    function updateSim(dt) {
+      if (paused) return;
+
+      emitTimer += dt;
+      if (emitTimer >= 0.24) {
+        emitTimer = 0;
+        spawnIon();
+      }
+
+      const spanPx = Math.max(400, tubeX(1) - tubeX(0));
+      const duDt = driftSpeed / spanPx;
+
+      for (let i = ions.length - 1; i >= 0; i--) {
+        const ion = ions[i];
+        ion.u += duDt * dt;
+
+        // Small curvature centrifugal drift from the winding tube
+        const curv = Math.sin(ion.u * Math.PI * 2 - 0.35) * 28;
+        let acc = curv * 0.45;
+
+        // Cable-sheave quadrupole lens forces
+        for (const sh of sheaves) {
+          const distU = Math.abs(ion.u - sh.u);
+          if (distU < sh.radiusU && sh.strength > 0) {
+            const bell = Math.cos((distU / sh.radiusU) * Math.PI * 0.5);
+            const k = (sh.strength / 100) * 14.5 * bell;
+            // F mode pulls toward centerline (-k * d); D mode gently pushes outward (+0.55 * k * d)
+            if (sh.polarity > 0) {
+              acc += -k * ion.d;
+            } else {
+              acc += (k * 0.42) * ion.d;
+            }
+          }
+        }
+
+        // Light aerodynamic/calm damping so beam stays pleasant to steer
+        ion.vd += acc * dt;
+        ion.vd *= Math.pow(0.86, dt);
+        ion.d += ion.vd * dt;
+
+        const cx = tubeX(ion.u);
+        const cy = tubeCenterY(ion.u);
+        const ang = tubeSlope(ion.u);
+        const px = cx - Math.sin(ang) * ion.d;
+        const py = cy + Math.cos(ang) * ion.d;
+
+        ion.trail.push({ x: px, y: py });
+        if (ion.trail.length > 14) ion.trail.shift();
+
+        if (Math.abs(ion.d) >= TUBE_HALF_WIDTH - 3) {
+          spawnSparks(px, py, '#e11d48');
+          recordOutcome(false);
+          ions.splice(i, 1);
+          continue;
+        }
+
+        if (ion.u >= 1) {
+          spawnSparks(px, py, '#0f766e');
+          recordOutcome(true);
+          ions.splice(i, 1);
+        }
+      }
+
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const s = sparks[i];
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+        s.life -= dt;
+        if (s.life <= 0) sparks.splice(i, 1);
+      }
+
+      // Auto-advance guided starter steps
+      if (!stageComplete && steps[currentStep].done()) {
+        if (currentStep < steps.length - 1) {
+          currentStep++;
+          renderGuide();
+        } else {
+          stageComplete = true;
+          renderGuide();
+        }
+      }
+
+      // Update stats
+      const pct = getTransmissionPct();
+      const transEl = document.getElementById('statTrans');
+      transEl.textContent = pct + '%';
+      transEl.className = 'stat-val ' + (pct >= 75 ? 'good' : (pct >= 40 ? 'warn' : ''));
+      document.getElementById('statHits').textContent = hits;
+      document.getElementById('statLoss').textContent = losses;
+    }
+
+    function drawMountains() {
+      // Distant alpine ridge
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      ctx.lineTo(0, H * 0.62);
+      ctx.lineTo(W * 0.14, H * 0.44);
+      ctx.lineTo(W * 0.28, H * 0.57);
+      ctx.lineTo(W * 0.46, H * 0.36);
+      ctx.lineTo(W * 0.64, H * 0.53);
+      ctx.lineTo(W * 0.80, H * 0.32);
+      ctx.lineTo(W, H * 0.48);
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.fillStyle = '#c9dce9';
+      ctx.fill();
+
+      // Closer gentle valley ridge
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      ctx.lineTo(0, H * 0.72);
+      ctx.quadraticCurveTo(W * 0.22, H * 0.58, W * 0.48, H * 0.71);
+      ctx.quadraticCurveTo(W * 0.75, H * 0.82, W, H * 0.64);
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.fillStyle = '#b6cedd';
+      ctx.fill();
+
+      // Calm valley floor mist
+      const grad = ctx.createLinearGradient(0, H * 0.68, 0, H);
+      grad.addColorStop(0, 'rgba(255,255,255,0)');
+      grad.addColorStop(1, 'rgba(255,255,255,0.65)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, H * 0.68, W, H * 0.32);
+    }
+
+    function drawTramway() {
+      // Support pylons at ends
+      const x0 = tubeX(0), x1 = tubeX(1);
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(x0, cableY(0));
+      ctx.lineTo(x0, H * 0.85);
+      ctx.moveTo(x1, cableY(1));
+      ctx.lineTo(x1, H * 0.85);
+      ctx.stroke();
+
+      // Aerial tramway main haul cable
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      for (let i = 0; i <= 80; i++) {
+        const u = i / 80;
+        const x = tubeX(u);
+        const y = cableY(u);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
+    function drawWindingTube() {
+      const segs = 120;
+      const topPts = [];
+      const botPts = [];
+      const midPts = [];
+
+      for (let i = 0; i <= segs; i++) {
+        const u = i / segs;
+        const cx = tubeX(u);
+        const cy = tubeCenterY(u);
+        const ang = tubeSlope(u);
+        const nx = -Math.sin(ang);
+        const ny = Math.cos(ang);
+        midPts.push({ x: cx, y: cy });
+        topPts.push({ x: cx - nx * TUBE_HALF_WIDTH, y: cy - ny * TUBE_HALF_WIDTH });
+        botPts.push({ x: cx + nx * TUBE_HALF_WIDTH, y: cy + ny * TUBE_HALF_WIDTH });
+      }
+
+      // Glass tube interior
+      ctx.beginPath();
+      ctx.moveTo(topPts[0].x, topPts[0].y);
+      for (let i = 1; i <= segs; i++) ctx.lineTo(topPts[i].x, topPts[i].y);
+      for (let i = segs; i >= 0; i--) ctx.lineTo(botPts[i].x, botPts[i].y);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.58)';
+      ctx.fill();
+
+      // Centerline guide
+      ctx.save();
+      ctx.setLineDash([6, 6]);
+      ctx.strokeStyle = 'rgba(26, 43, 60, 0.25)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(midPts[0].x, midPts[0].y);
+      for (let i = 1; i <= segs; i++) ctx.lineTo(midPts[i].x, midPts[i].y);
+      ctx.stroke();
+      ctx.restore();
+
+      // Tube walls
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(topPts[0].x, topPts[0].y);
+      for (let i = 1; i <= segs; i++) ctx.lineTo(topPts[i].x, topPts[i].y);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(botPts[0].x, botPts[0].y);
+      for (let i = 1; i <= segs; i++) ctx.lineTo(botPts[i].x, botPts[i].y);
+      ctx.stroke();
+
+      // Injector & Collector station caps
+      drawStationCap(tubeX(0), tubeCenterY(0), tubeSlope(0), 'Valley Injector', '#0284c7', -1);
+      drawStationCap(tubeX(1), tubeCenterY(1), tubeSlope(1), 'Summit Collector', '#0f766e', 1);
+    }
+
+    function drawStationCap(x, y, ang, label, color, side) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(ang);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.roundRect(side < 0 ? -18 : -4, -TUBE_HALF_WIDTH - 4, 22, (TUBE_HALF_WIDTH + 4) * 2, 6);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.fillStyle = '#1e293b';
+      ctx.font = '600 11px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(label, x, y + TUBE_HALF_WIDTH + 22);
+    }
+
+    function drawSheaves() {
+      for (const sh of sheaves) {
+        const x = tubeX(sh.u);
+        const cy = cableY(sh.u);
+        const ty = tubeCenterY(sh.u);
+        const isSel = sh.id === selectedId;
+        const activeColor = sh.polarity > 0 ? '#0284c7' : '#d97706';
+
+        // Suspension hanger from tramway cable to quadrupole ring
+        ctx.strokeStyle = isSel ? activeColor : '#475569';
+        ctx.lineWidth = isSel ? 3 : 2;
+        ctx.beginPath();
+        ctx.moveTo(x, cy);
+        ctx.lineTo(x, ty - TUBE_HALF_WIDTH - 10);
+        ctx.stroke();
+
+        // Cable sheave wheel
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = isSel ? activeColor : '#334155';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(x, cy, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Quadrupole magnetic field halo
+        if (sh.strength > 0) {
+          const alpha = 0.06 + (sh.strength / 100) * 0.22;
+          ctx.fillStyle = sh.polarity > 0
+            ? `rgba(2, 132, 199, ${alpha})`
+            : `rgba(217, 119, 6, ${alpha})`;
+          ctx.beginPath();
+          ctx.ellipse(x, ty, 38, TUBE_HALF_WIDTH + 18, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Quadrupole yoke brackets around the tube
+        ctx.save();
+        ctx.translate(x, ty);
+        ctx.rotate(tubeSlope(sh.u));
+        ctx.strokeStyle = isSel ? activeColor : '#334155';
+        ctx.lineWidth = isSel ? 4 : 2.5;
+        ctx.fillStyle = 'rgba(255,255,255,0.92)';
+
+        // Top & bottom pole caps
+        for (const sgn of [-1, 1]) {
+          ctx.beginPath();
+          ctx.roundRect(-14, sgn * (TUBE_HALF_WIDTH + 2) + (sgn < 0 ? -12 : 0), 28, 12, 4);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Label badge above sheave
+        const label = `${sh.name} · ${sh.polarity > 0 ? 'F' : 'D'} ${(sh.strength / 100).toFixed(2)}`;
+        ctx.font = '700 11px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        const tw = ctx.measureText(label).width + 14;
+        ctx.fillStyle = isSel ? activeColor : 'rgba(255,255,255,0.92)';
+        ctx.strokeStyle = isSel ? activeColor : 'rgba(26,43,60,0.2)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(x - tw / 2, cy - 34, tw, 20, 10);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = isSel ? '#ffffff' : '#1a2b3c';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, x, cy - 24);
+      }
+    }
+
+    function drawIons() {
+      for (const ion of ions) {
+        if (ion.trail.length > 1) {
+          ctx.beginPath();
+          ctx.moveTo(ion.trail[0].x, ion.trail[0].y);
+          for (let i = 1; i < ion.trail.length; i++) {
+            ctx.lineTo(ion.trail[i].x, ion.trail[i].y);
+          }
+          ctx.strokeStyle = `hsla(${ion.hue}, 85%, 45%, 0.45)`;
+          ctx.lineWidth = 2.2;
+          ctx.stroke();
+        }
+        const head = ion.trail[ion.trail.length - 1];
+        if (!head) continue;
+        ctx.beginPath();
+        ctx.arc(head.x, head.y, 4, 0, Math.PI * 2);
+        ctx.fillStyle = `hsl(${ion.hue}, 90%, 42%)`;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(head.x - 1, head.y - 1, 1.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#fff';
+        ctx.fill();
+      }
+
+      for (const s of sparks) {
+        ctx.globalAlpha = Math.max(0, s.life / s.maxLife);
+        ctx.fillStyle = s.color;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+      drawMountains();
+      drawTramway();
+      drawWindingTube();
+      drawSheaves();
+      drawIons();
+    }
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+      updateSim(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    // Canvas click to select a sheave
+    canvas.addEventListener('click', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      for (const sh of sheaves) {
+        const sx = tubeX(sh.u);
+        const sy = tubeCenterY(sh.u);
+        const cy = cableY(sh.u);
+        if (Math.abs(mx - sx) < 42 && my >= cy - 40 && my <= sy + TUBE_HALF_WIDTH + 24) {
+          selectedId = sh.id;
+          syncControls();
+          return;
+        }
+      }
+    });
+
+    // UI Controls
+    const tabsEl = document.getElementById('sheaveTabs');
+    const strengthRange = document.getElementById('strengthRange');
+    const strengthVal = document.getElementById('strengthVal');
+    const polBtn = document.getElementById('polBtn');
+    const driftRange = document.getElementById('driftRange');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const presetBtn = document.getElementById('presetBtn');
+    const resetBtn = document.getElementById('resetBtn');
+
+    function renderTabs() {
+      tabsEl.innerHTML = '';
+      for (const sh of sheaves) {
+        const b = document.createElement('button');
+        b.className = 'tab-btn' + (sh.id === selectedId ? ' active' : '');
+        b.textContent = sh.name;
+        b.onclick = () => { selectedId = sh.id; syncControls(); };
+        tabsEl.appendChild(b);
+      }
+    }
+
+    function syncControls() {
+      const sh = sheaves[selectedId];
+      strengthRange.value = sh.strength;
+      strengthVal.textContent = (sh.strength / 100).toFixed(2);
+      if (sh.polarity > 0) {
+        polBtn.textContent = 'F · Focusing';
+        polBtn.className = 'btn pol-pos';
+      } else {
+        polBtn.textContent = 'D · Defocusing';
+        polBtn.className = 'btn pol-neg';
+      }
+      renderTabs();
+    }
+
+    function renderGuide() {
+      const st = steps[currentStep];
+      document.getElementById('stepPill').textContent = st.pill;
+      document.getElementById('guideMsg').textContent = st.text;
+      document.getElementById('guideDone').className = 'guide-done' + (stageComplete ? ' show' : '');
+    }
+
+    strengthRange.addEventListener('input', () => {
+      sheaves[selectedId].strength = Number(strengthRange.value);
+      syncControls();
+    });
+
+    polBtn.addEventListener('click', () => {
+      sheaves[selectedId].polarity *= -1;
+      syncControls();
+    });
+
+    driftRange.addEventListener('input', () => {
+      driftSpeed = Number(driftRange.value);
+    });
+
+    pauseBtn.addEventListener('click', () => {
+      paused = !paused;
+      pauseBtn.textContent = paused ? 'Resume' : 'Pause';
+    });
+
+    presetBtn.addEventListener('click', () => {
+      sheaves[0].strength = 72; sheaves[0].polarity = 1;
+      sheaves[1].strength = 58; sheaves[1].polarity = 1;
+      sheaves[2].strength = 76; sheaves[2].polarity = 1;
+      syncControls();
+    });
+
+    resetBtn.addEventListener('click', () => {
+      sheaves[0].strength = 0; sheaves[0].polarity = 1;
+      sheaves[1].strength = 0; sheaves[1].polarity = -1;
+      sheaves[2].strength = 0; sheaves[2].polarity = 1;
+      ions.length = 0;
+      sparks.length = 0;
+      hits = 0;
+      losses = 0;
+      totalResolved = 0;
+      recentOutcomes.length = 0;
+      currentStep = 0;
+      stageComplete = false;
+      paused = false;
+      pauseBtn.textContent = 'Pause';
+      syncControls();
+      renderGuide();
+    });
+
+    document.getElementById('prevStep').addEventListener('click', () => {
+      currentStep = Math.max(0, currentStep - 1);
+      renderGuide();
+    });
+    document.getElementById('nextStep').addEventListener('click', () => {
+      currentStep = Math.min(steps.length - 1, currentStep + 1);
+      renderGuide();
+    });
+
+    syncControls();
+    renderGuide();
+    spawnIon();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
