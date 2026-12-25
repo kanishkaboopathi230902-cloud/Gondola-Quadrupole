@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gondola-Quadrupole — Alternating Stability Challenge</title>
+  <style>
+    :root {
+      --bg-top: #c4daec;
+      --bg-bot: #eef4f8;
+      --ink: #152434;
+      --muted: #4d6379;
+      --panel: rgba(255, 255, 255, 0.92);
+      --border: rgba(21, 36, 52, 0.14);
+      --sky: #0284c7;
+      --amber: #d97706;
+      --teal: #0f766e;
+      --rose: #e11d48;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      color: var(--ink);
+      background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bot) 100%);
+      overflow: hidden;
+    }
+
+    canvas { display: block; width: 100vw; height: 100vh; }
+
+    .card {
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 6px 20px rgba(15, 35, 55, 0.08);
+    }
+
+    .topbar {
+      position: absolute;
+      top: 14px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .title-card {
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .title-card h1 { margin: 0; font-size: 15px; font-weight: 800; }
+    .title-card .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    .stats-card {
+      padding: 9px 14px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .stat { display: flex; flex-direction: column; align-items: flex-end; }
+    .stat-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 700; }
+    .stat-val { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .stat-val.good { color: var(--teal); }
+    .stat-val.warn { color: var(--amber); }
+    .stat-val.danger { color: var(--rose); }
+
+    /* Dual-plane spread meters */
+    .meters {
+      position: absolute;
+      top: 78px;
+      left: 16px;
+      padding: 11px 14px;
+      width: 248px;
+      font-size: 12px;
+    }
+    .meter-row { margin-bottom: 8px; }
+    .meter-row:last-child { margin-bottom: 0; }
+    .meter-head { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 4px; font-size: 11px; }
+    .bar-bg { height: 8px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; transition: width 0.08s linear, background 0.15s ease; }
+
+    .dock {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 11px 16px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--ink);
+      border-radius: 8px;
+      padding: 8px 13px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      transition: all 0.12s ease;
+    }
+    .btn:hover { background: #f1f5f9; }
+    .btn.primary { background: var(--teal); border-color: var(--teal); color: #fff; }
+    .btn.mode-a { background: #e0f2fe; border-color: rgba(2,132,199,0.45); color: #0369a1; }
+    .btn.mode-b { background: #fef3c7; border-color: rgba(217,119,6,0.45); color: #b45309; }
+
+    .ctrl {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      border-left: 1px solid var(--border);
+      padding-left: 12px;
+    }
+    .ctrl label { color: var(--muted); font-weight: 700; }
+    .ctrl input[type="range"] { width: 108px; accent-color: var(--teal); cursor: pointer; }
+  </style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <div class="topbar">
+    <div class="card title-card">
+      <div>
+        <h1>Alternating Stability Challenge</h1>
+        <div class="sub">Alternate N–S–N–S ↔ S–N–S–N to keep both X and Y planes stable</div>
+      </div>
+      <a href="index.html" class="btn">← Starter</a>
+    </div>
+
+    <div class="card stats-card">
+      <div class="stat">
+        <span class="stat-label">Config</span>
+        <span id="cfgLabel" class="stat-val" style="color:#0284c7;">N–S–N–S</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Stable Ions</span>
+        <span id="statStable" class="stat-val good">0/20</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Drifted Out</span>
+        <span id="statLost" class="stat-val">0</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card meters">
+    <div class="meter-row">
+      <div class="meter-head">
+        <span>Vertical Spread (Y)</span>
+        <span id="yRole" style="color:#0284c7;">Focusing</span>
+      </div>
+      <div class="bar-bg"><div id="yBar" class="bar-fill" style="width:20%;background:#0284c7;"></div></div>
+    </div>
+    <div class="meter-row">
+      <div class="meter-head">
+        <span>Horizontal Spread (X)</span>
+        <span id="xRole" style="color:#d97706;">Defocusing</span>
+      </div>
+      <div class="bar-bg"><div id="xBar" class="bar-fill" style="width:20%;background:#d97706;"></div></div>
+    </div>
+  </div>
+
+  <div class="card dock">
+    <button id="flipBtn" class="btn mode-a">Alternate Field (Space)</button>
+    <div class="ctrl">
+      <label for="kRange">Gradient</label>
+      <input id="kRange" type="range" min="20" max="100" step="1" value="68" />
+    </div>
+    <div class="ctrl">
+      <button id="resetBtn" class="btn primary">Reset</button>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('scene');
+    const ctx = canvas.getContext('2d');
+
+    let W = 1280, H = 720;
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth;
+      H = window.innerHeight;
+      canvas.width = Math.floor(W * dpr);
+      canvas.height = Math.floor(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    const TARGET = 20;
+    const LIMIT = 34; // px envelope limit
+    let polarity = 1; // +1: Focus Y / Defocus X, -1: Focus X / Defocus Y
+    let gradient = 68;
+    let ions = [];
+    let emitTimer = 0;
+    let stableHits = 0;
+    let lost = 0;
+
+    // Global beam envelope readout (tracks worst active ion)
+    let envY = 8, envX = 8;
+
+    const tubeX = (u) => Math.max(85, W * 0.08) + u * (W - Math.max(170, W * 0.16));
+    const tubeY = (u) => H * 0.54 + Math.sin(u * Math.PI * 1.8 - 0.3) * Math.min(H * 0.12, 85);
+    const tubeSlope = (u) => {
+      const e = 0.002;
+      return Math.atan2(tubeY(u + e) - tubeY(u - e), tubeX(u + e) - tubeX(u - e));
+    };
+
+    function toggleField() {
+      polarity *= -1;
+      syncUI();
+    }
+
+    function syncUI() {
+      const flipBtn = document.getElementById('flipBtn');
+      const cfg = document.getElementById('cfgLabel');
+      const yRole = document.getElementById('yRole');
+      const xRole = document.getElementById('xRole');
+      if (polarity > 0) {
+        flipBtn.className = 'btn mode-a';
+        cfg.textContent = 'N–S–N–S';
+        cfg.style.color = '#0284c7';
+        yRole.textContent = 'Focusing'; yRole.style.color = '#0284c7';
+        xRole.textContent = 'Defocusing'; xRole.style.color = '#d97706';
+      } else {
+        flipBtn.className = 'btn mode-b';
+        cfg.textContent = 'S–N–S–N';
+        cfg.style.color = '#d97706';
+        yRole.textContent = 'Defocusing'; yRole.style.color = '#d97706';
+        xRole.textContent = 'Focusing'; xRole.style.color = '#0284c7';
+      }
+      document.getElementById('statStable').textContent = `${stableHits}/${TARGET}`;
+      document.getElementById('statLost').textContent = lost;
+    }
+
+    document.getElementById('flipBtn').addEventListener('click', toggleField);
+    document.getElementById('kRange').addEventListener('input', (e) => { gradient = Number(e.target.value); });
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      ions = []; stableHits = 0; lost = 0; polarity = 1; envY = 8; envX = 8;
+      syncUI();
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') { e.preventDefault(); toggleField(); }
+    });
+
+    function spawnIon() {
+      ions.push({
+        u: 0,
+        dy: (Math.random() - 0.5) * 14,
+        vy: (Math.random() - 0.5) * 14,
+        dx: (Math.random() - 0.5) * 14,
+        vx: (Math.random() - 0.5) * 14,
+        trail: []
+      });
+    }
+
+    function update(dt) {
+      emitTimer += dt;
+      if (emitTimer >= 0.32) {
+        emitTimer = 0;
+        spawnIon();
+      }
+      const k = (gradient / 100) * 6.5;
+      const duDt = 122 / Math.max(400, tubeX(1) - tubeX(0));
+      let maxY = 4, maxX = 4;
+
+      for (let i = ions.length - 1; i >= 0; i--) {
+        const ion = ions[i];
+        ion.u += duDt * dt;
+
+        // Alternating-gradient quadrupole: focuses one plane while defocusing the other
+        if (polarity > 0) {
+          ion.vy += -k * ion.dy * dt;
+          ion.vx += (k * 0.42) * ion.dx * dt;
+        } else {
+          ion.vy += (k * 0.42) * ion.dy * dt;
+          ion.vx += -k * ion.dx * dt;
+        }
+
+        ion.vy *= Math.pow(0.86, dt);
+        ion.vx *= Math.pow(0.86, dt);
+        ion.dy += ion.vy * dt;
+        ion.dx += ion.vx * dt;
+
+        maxY = Math.max(maxY, Math.abs(ion.dy));
+        maxX = Math.max(maxX, Math.abs(ion.dx));
+
+        const cx = tubeX(ion.u), cy = tubeY(ion.u), ang = tubeSlope(ion.u);
+        const px = cx - Math.sin(ang) * ion.dy;
+        const py = cy + Math.cos(ang) * ion.dy;
+        ion.trail.push({ x: px, y: py });
+        if (ion.trail.length > 12) ion.trail.shift();
+
+        if (Math.abs(ion.dy) >= LIMIT || Math.abs(ion.dx) >= LIMIT) {
+          lost++;
+          ions.splice(i, 1);
+          syncUI();
+          continue;
+        }
+        if (ion.u >= 1) {
+          stableHits = Math.min(TARGET, stableHits + 1);
+          ions.splice(i, 1);
+          syncUI();
+        }
+      }
+
+      envY += (maxY - envY) * Math.min(1, dt * 8);
+      envX += (maxX - envX) * Math.min(1, dt * 8);
+      const yPct = Math.min(100, Math.round((envY / LIMIT) * 100));
+      const xPct = Math.min(100, Math.round((envX / LIMIT) * 100));
+      const yBar = document.getElementById('yBar');
+      const xBar = document.getElementById('xBar');
+      yBar.style.width = yPct + '%';
+      xBar.style.width = xPct + '%';
+      yBar.style.background = yPct > 78 ? '#e11d48' : (polarity > 0 ? '#0284c7' : '#d97706');
+      xBar.style.background = xPct > 78 ? '#e11d48' : (polarity < 0 ? '#0284c7' : '#d97706');
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+
+      // Mountains
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      ctx.lineTo(0, H * 0.68);
+      ctx.lineTo(W * 0.25, H * 0.45);
+      ctx.lineTo(W * 0.52, H * 0.62);
+      ctx.lineTo(W * 0.80, H * 0.38);
+      ctx.lineTo(W, H * 0.56);
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.fillStyle = '#c1d6e6';
+      ctx.fill();
+
+      // Tube
+      const segs = 100, top = [], bot = [];
+      for (let i = 0; i <= segs; i++) {
+        const u = i / segs;
+        const cx = tubeX(u), cy = tubeY(u), ang = tubeSlope(u);
+        const nx = -Math.sin(ang), ny = Math.cos(ang);
+        top.push({ x: cx - nx * LIMIT, y: cy - ny * LIMIT });
+        bot.push({ x: cx + nx * LIMIT, y: cy + ny * LIMIT });
+      }
+      ctx.beginPath();
+      ctx.moveTo(top[0].x, top[0].y);
+      for (let i = 1; i <= segs; i++) ctx.lineTo(top[i].x, top[i].y);
+      for (let i = segs; i >= 0; i--) ctx.lineTo(bot[i].x, bot[i].y);
+      ctx.closePath();
+      ctx.fillStyle = polarity > 0 ? 'rgba(224,242,254,0.55)' : 'rgba(254,243,199,0.55)';
+      ctx.fill();
+
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(top[0].x, top[0].y);
+      for (let i = 1; i <= segs; i++) ctx.lineTo(top[i].x, top[i].y);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(bot[0].x, bot[0].y);
+      for (let i = 1; i <= segs; i++) ctx.lineTo(bot[i].x, bot[i].y);
+      ctx.stroke();
+
+      // Ions
+      for (const ion of ions) {
+        const col = Math.max(Math.abs(ion.dx), Math.abs(ion.dy)) > LIMIT * 0.72 ? '#e11d48' : '#0284c7';
+        if (ion.trail.length > 1) {
+          ctx.beginPath();
+          ctx.moveTo(ion.trail[0].x, ion.trail[0].y);
+          for (let i = 1; i < ion.trail.length; i++) ctx.lineTo(ion.trail[i].x, ion.trail[i].y);
+          ctx.strokeStyle = col + '66';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+        const h = ion.trail[ion.trail.length - 1];
+        if (!h) continue;
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(h.x, h.y, 4 + Math.abs(ion.dx) * 0.08, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    let last = performance.now();
+    function loop(now) {
+      const dt = Math.min((now - last) / 1000, 0.05);
+      last = now;
+      update(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    syncUI();
+    spawnIon();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
