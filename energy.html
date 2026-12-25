@@ -123,8 +123,8 @@
   <div class="topbar">
     <div class="card title-card">
       <div>
-        <h1>Limited Energy Management</h1>
-        <div class="sub">Activate sheaves only as ions pass (click or press 1 / 2 / 3) to conserve energy</div>
+        <h1>Limited Energy Management — Hard</h1>
+        <div class="sub">Faster drain &amp; slower recharge — pulse 1 / 2 / 3 only as ions cross each sheave</div>
       </div>
       <a href="index.html" class="btn">← Starter</a>
     </div>
@@ -238,15 +238,15 @@
     function update(dt) {
       const activeCount = sheaves.filter((s) => s.active).length;
       if (activeCount > 0) {
-        energy = Math.max(0, energy - activeCount * 9.5 * dt);
+        energy = Math.max(0, energy - activeCount * 14.5 * dt);
         if (energy <= 0) sheaves.forEach((s) => { s.active = false; });
       } else {
-        // Gentle solar/regenerative trickle when idle
-        energy = Math.min(100, energy + 4.5 * dt);
+        // Slower regenerative trickle when idle
+        energy = Math.min(100, energy + 2.6 * dt);
       }
 
       emitTimer += dt;
-      if (emitTimer >= 0.65) {
+      if (emitTimer >= 0.52) {
         emitTimer = 0;
         spawnIon();
       }
