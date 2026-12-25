@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gondola-Quadrupole — Split Tube Lanes</title>
+  <style>
+    :root {
+      --bg-top: #cbe2f5;
+      --bg-bot: #eef5fa;
+      --ink: #162636;
+      --muted: #4d6379;
+      --panel: rgba(255, 255, 255, 0.92);
+      --border: rgba(22, 38, 54, 0.14);
+      --sky: #0284c7;
+      --violet: #6d28d9;
+      --teal: #0f766e;
+      --amber: #d97706;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      color: var(--ink);
+      background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bot) 100%);
+      overflow: hidden;
+    }
+
+    canvas { display: block; width: 100vw; height: 100vh; }
+
+    .card {
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 6px 20px rgba(15, 35, 55, 0.08);
+    }
+
+    .topbar {
+      position: absolute;
+      top: 14px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .title-card {
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .title-card h1 { margin: 0; font-size: 15px; font-weight: 800; }
+    .title-card .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    .stats-card {
+      padding: 9px 14px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .stat { display: flex; flex-direction: column; align-items: flex-end; }
+    .stat-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 700; }
+    .stat-val { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+    .dock {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 15px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--ink);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      transition: all 0.12s ease;
+    }
+    .btn:hover { background: #f1f5f9; }
+    .btn.primary { background: var(--teal); border-color: var(--teal); color: #fff; }
+    .btn.alpha { background: #e0f2fe; border-color: rgba(2,132,199,0.45); color: #0369a1; }
+    .btn.beta { background: #ede9fe; border-color: rgba(109,40,217,0.45); color: #5b21b6; }
+  </style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <div class="topbar">
+    <div class="card title-card">
+      <div>
+        <h1>Split Tube Lanes</h1>
+        <div class="sub">Alternate the quadrupole field (Space) to distribute ions evenly into Upper &amp; Lower lanes</div>
+      </div>
+      <a href="index.html" class="btn">← Starter</a>
+    </div>
+
+    <div class="card stats-card">
+      <div class="stat">
+        <span class="stat-label">Active Field</span>
+        <span id="fieldLabel" class="stat-val" style="color:#0284c7;">N–S · Upper</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Alpha (Upper)</span>
+        <span id="statA" class="stat-val" style="color:#0284c7;">0</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Beta (Lower)</span>
+        <span id="statB" class="stat-val" style="color:#6d28d9;">0</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card dock">
+    <button id="flipBtn" class="btn alpha">Alternate Split Field (Space)</button>
+    <button id="autoBtn" class="btn">Auto-Alternate: Off</button>
+    <button id="resetBtn" class="btn primary">Reset</button>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('scene');
+    const ctx = canvas.getContext('2d');
+
+    let W = 1280, H = 720;
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth;
+      H = window.innerHeight;
+      canvas.width = Math.floor(W * dpr);
+      canvas.height = Math.floor(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    const SPLIT_U = 0.42;
+    const HALF_M = 30;
+    const HALF_B = 24;
+
+    const tubeX = (u) => Math.max(82, W * 0.08) + u * (W - Math.max(170, W * 0.17));
+    function laneY(u, lane) {
+      const mid = H * 0.52;
+      if (u <= SPLIT_U) return mid;
+      const t = (u - SPLIT_U) / (1 - SPLIT_U);
+      const s = t * t * (3 - 2 * t);
+      const spread = Math.min(H * 0.19, 130) * s;
+      return mid + (lane === 'alpha' ? -spread : spread);
+    }
+    function laneSlope(u, lane) {
+      const e = 0.002;
+      return Math.atan2(laneY(u + e, lane) - laneY(u - e, lane), tubeX(u + e) - tubeX(u - e));
+    }
+
+    let routeUpper = true; // true = N-S (Alpha/Upper), false = S-N (Beta/Lower)
+    let autoAlt = false;
+    let autoTimer = 0;
+    let ions = [];
+    let emitTimer = 0;
+    let countA = 0, countB = 0;
+
+    function toggleField() {
+      routeUpper = !routeUpper;
+      syncUI();
+    }
+
+    function syncUI() {
+      const btn = document.getElementById('flipBtn');
+      const lbl = document.getElementById('fieldLabel');
+      if (routeUpper) {
+        btn.className = 'btn alpha';
+        lbl.textContent = 'N–S · Upper';
+        lbl.style.color = '#0284c7';
+      } else {
+        btn.className = 'btn beta';
+        lbl.textContent = 'S–N · Lower';
+        lbl.style.color = '#6d28d9';
+      }
+      document.getElementById('autoBtn').textContent = 'Auto-Alternate: ' + (autoAlt ? 'On' : 'Off');
+      document.getElementById('statA').textContent = countA;
+      document.getElementById('statB').textContent = countB;
+    }
+
+    document.getElementById('flipBtn').addEventListener('click', toggleField);
+    document.getElementById('autoBtn').addEventListener('click', () => { autoAlt = !autoAlt; syncUI(); });
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      ions = []; countA = 0; countB = 0; routeUpper = true; autoAlt = false; syncUI();
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') { e.preventDefault(); toggleField(); }
+    });
+
+    function spawnIon() {
+      ions.push({ u: 0, d: (Math.random() - 0.5) * 14, vd: (Math.random() - 0.5) * 16, lane: 'main', trail: [] });
+    }
+
+    function update(dt) {
+      if (autoAlt) {
+        autoTimer += dt;
+        if (autoTimer >= 0.45) { autoTimer = 0; toggleField(); }
+      }
+      emitTimer += dt;
+      if (emitTimer >= 0.28) { emitTimer = 0; spawnIon(); }
+
+      const duDt = 140 / Math.max(400, tubeX(1) - tubeX(0));
+      for (let i = ions.length - 1; i >= 0; i--) {
+        const ion = ions[i];
+        ion.u += duDt * dt;
+
+        if (ion.lane === 'main' && ion.u >= SPLIT_U) {
+          ion.lane = routeUpper ? 'alpha' : 'beta';
+          ion.d *= 0.6;
+        }
+
+        // Focus gently inside branch
+        ion.vd += (-9 * ion.d) * dt;
+        ion.vd *= Math.pow(0.86, dt);
+        ion.d += ion.vd * dt;
+
+        const lane = ion.lane === 'main' ? 'alpha' : ion.lane;
+        const cx = tubeX(ion.u), cy = laneY(ion.u, lane), ang = laneSlope(ion.u, lane);
+        ion.trail.push({ x: cx - Math.sin(ang) * ion.d, y: cy + Math.cos(ang) * ion.d });
+        if (ion.trail.length > 12) ion.trail.shift();
+
+        if (ion.u >= 1) {
+          if (ion.lane === 'alpha') countA++; else countB++;
+          ions.splice(i, 1);
+          syncUI();
+        }
+      }
+    }
+
+    function drawSeg(u0, u1, lane, hw, tint) {
+      const segs = 40, top = [], bot = [];
+      for (let i = 0; i <= segs; i++) {
+        const u = u0 + (u1 - u0) * (i / segs);
+        const cx = tubeX(u), cy = laneY(u, lane), ang = laneSlope(u, lane);
+        const nx = -Math.sin(ang), ny = Math.cos(ang);
+        top.push({ x: cx - nx * hw, y: cy - ny * hw });
+        bot.push({ x: cx + nx * hw, y: cy + ny * hw });
+      }
+      ctx.beginPath();
+      ctx.moveTo(top[0].x, top[0].y);
+      for (let i = 1; i <= segs; i++) ctx.lineTo(top[i].x, top[i].y);
+      for (let i = segs; i >= 0; i--) ctx.lineTo(bot[i].x, bot[i].y);
+      ctx.closePath();
+      ctx.fillStyle = tint;
+      ctx.fill();
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(top[0].x, top[0].y);
+      for (let i = 1; i <= segs; i++) ctx.lineTo(top[i].x, top[i].y);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(bot[0].x, bot[0].y);
+      for (let i = 1; i <= segs; i++) ctx.lineTo(bot[i].x, bot[i].y);
+      ctx.stroke();
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+      ctx.beginPath();
+      ctx.moveTo(0, H); ctx.lineTo(0, H * 0.68);
+      ctx.lineTo(W * 0.28, H * 0.44); ctx.lineTo(W * 0.56, H * 0.62);
+      ctx.lineTo(W * 0.84, H * 0.36); ctx.lineTo(W, H * 0.56); ctx.lineTo(W, H);
+      ctx.closePath(); ctx.fillStyle = '#c1d6e5'; ctx.fill();
+
+      drawSeg(0, SPLIT_U, 'alpha', HALF_M, 'rgba(255,255,255,0.65)');
+      drawSeg(SPLIT_U, 1, 'alpha', HALF_B, 'rgba(224,242,254,0.65)');
+      drawSeg(SPLIT_U, 1, 'beta', HALF_B, 'rgba(237,233,254,0.65)');
+
+      const sx = tubeX(SPLIT_U), sy = laneY(SPLIT_U, 'alpha');
+      ctx.fillStyle = routeUpper ? '#0284c7' : '#6d28d9';
+      ctx.beginPath(); ctx.arc(sx, sy, 14, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.font = '800 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(routeUpper ? '↗' : '↘', sx, sy);
+
+      for (const ion of ions) {
+        const col = ion.lane === 'beta' ? '#6d28d9' : '#0284c7';
+        if (ion.trail.length > 1) {
+          ctx.beginPath(); ctx.moveTo(ion.trail[0].x, ion.trail[0].y);
+          for (let i = 1; i < ion.trail.length; i++) ctx.lineTo(ion.trail[i].x, ion.trail[i].y);
+          ctx.strokeStyle = col + '66'; ctx.lineWidth = 2; ctx.stroke();
+        }
+        const h = ion.trail[ion.trail.length - 1];
+        if (!h) continue;
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.arc(h.x, h.y, 4.2, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    let last = performance.now();
+    function loop(now) {
+      const dt = Math.min((now - last) / 1000, 0.05);
+      last = now;
+      update(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    syncUI();
+    spawnIon();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
