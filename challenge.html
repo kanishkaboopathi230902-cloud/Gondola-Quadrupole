@@ -203,6 +203,10 @@
           <span id="gravText">Down · 0/5</span>
         </div>
         <div class="stat">
+          <span class="stat-label">Energy</span>
+          <span id="statEnergy" class="stat-val">100%</span>
+        </div>
+        <div class="stat">
           <span class="stat-label">Peak A (Alpha)</span>
           <span id="statA" class="stat-val alpha">0/12</span>
         </div>
@@ -351,6 +355,7 @@
     let sparks = [];
     let hitsA = 0, hitsB = 0;
     let timeLeft = TIME_LIMIT;
+    let energy = 100;
     let emitTimer = 0;
     let paused = false;
     let gameOver = false;
@@ -388,6 +393,16 @@
 
     function updateSim(dt) {
       if (paused || gameOver) return;
+
+      const load = sheaves.reduce((sum, s) => sum + s.strength / 100, 0);
+      if (load > 2.0) {
+        energy = Math.max(0, energy - (load - 1.6) * 4.5 * dt);
+      } else {
+        energy = Math.min(100, energy + (2.0 - load) * 3.8 * dt);
+      }
+      if (energy <= 0) {
+        for (const sh of sheaves) sh.strength = Math.min(sh.strength, 20);
+      }
 
       timeLeft = Math.max(0, timeLeft - dt);
       if (timeLeft <= 0) {
@@ -703,6 +718,10 @@
       const g = GRAV_STATES[gravIndex];
       document.getElementById('gravArrow').style.transform = `rotate(${g.rot}deg)`;
       document.getElementById('gravText').textContent = `${g.name} · ${actionCount}/5`;
+      const eEl = document.getElementById('statEnergy');
+      const ePct = Math.round(energy);
+      eEl.textContent = `${ePct}%`;
+      eEl.className = 'stat-val ' + (ePct <= 20 ? 'danger' : (ePct <= 45 ? 'warn' : ''));
       document.getElementById('statA').textContent = `${hitsA}/${TARGET_HITS}`;
       document.getElementById('statB').textContent = `${hitsB}/${TARGET_HITS}`;
       const tEl = document.getElementById('statTime');
@@ -742,7 +761,7 @@
       sheaves[4].strength = 40; sheaves[4].polarity = 1;
       splitMode = 0; gravIndex = 0; actionCount = 0; flashTimer = 0;
       ions = []; sparks = []; hitsA = 0; hitsB = 0;
-      timeLeft = TIME_LIMIT; paused = false; gameOver = false;
+      timeLeft = TIME_LIMIT; energy = 100; paused = false; gameOver = false;
       pauseBtn.textContent = 'Pause';
       document.getElementById('endOverlay').classList.remove('show');
       document.getElementById('gravFlash').classList.remove('show');
