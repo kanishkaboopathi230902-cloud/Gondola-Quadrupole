@@ -216,14 +216,17 @@
       document.getElementById('statGrav').textContent = `${GRAV[gravIdx].sym} ${actionCount}/5`;
     }
 
-    const PATTERNS = ['Uniform', 'Counter-Wave', 'Harmonic Whip'];
-    let patternIdx = 0;
+    function windZone(u) {
+      const wA = (Math.sin(time * 1.4) * 0.65 + Math.sin(time * 3.1) * 0.35) * windAmp * 16.0;
+      const wB = (Math.cos(time * 1.9) * 0.60 - Math.sin(time * 4.2) * 0.40) * windAmp * 18.0;
+      return u < 0.5 ? wA : wB;
+    }
 
     function cableSway(u) {
-      const ws = windSpeed();
-      if (patternIdx === 0) return Math.sin(u * Math.PI) * ws * 4.8;
-      if (patternIdx === 1) return Math.sin(u * Math.PI * 2) * ws * 5.2;
-      return Math.sin(u * Math.PI * 3 + time * 1.6) * ws * 4.4;
+      const ws = windZone(u);
+      return u < 0.5
+        ? Math.sin(u * Math.PI * 2) * ws * 4.2
+        : Math.sin((u - 0.5) * Math.PI * 4 + time * 1.4) * ws * 3.8;
     }
 
     const tubeX = (u) => Math.max(85, W * 0.08) + u * (W - Math.max(170, W * 0.16));
@@ -275,8 +278,7 @@
 
     function update(dt) {
       time += dt;
-      patternIdx = Math.floor(time / 10) % PATTERNS.length;
-      document.getElementById('statPattern').textContent = PATTERNS[patternIdx];
+      document.getElementById('statPattern').textContent = 'Zone A + Zone B';
       const ws = windSpeed();
       document.getElementById('statWind').textContent = `${ws >= 0 ? '→ ' : '← '}${Math.abs(ws).toFixed(1)} m/s`;
 
@@ -298,8 +300,9 @@
         const ion = ions[i];
         ion.u += duDt * dt;
 
-        // Stronger crosswind gusts + shifting gravity nudge ions transversely
-        let acc = ws * 6.2 + g.gy * 28;
+        // Independent crosswind interference zones (A vs B) + shifting gravity
+        const zoneWind = windZone(ion.u);
+        let acc = zoneWind * 5.5 + g.gy * 28;
 
         for (const sh of sheaves) {
           const swayOffset = cableSway(sh.u) * 0.45;
@@ -349,6 +352,17 @@
       ctx.closePath();
       ctx.fillStyle = '#c1d6e5';
       ctx.fill();
+
+      // Shaded interference zones A (left) and B (right)
+      ctx.fillStyle = 'rgba(2,132,199,0.06)';
+      ctx.fillRect(0, 0, W * 0.5, H);
+      ctx.fillStyle = 'rgba(109,40,217,0.06)';
+      ctx.fillRect(W * 0.5, 0, W * 0.5, H);
+      ctx.fillStyle = 'rgba(22,38,54,0.45)';
+      ctx.font = '700 11px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('ZONE A · Counter-Wave', W * 0.28, 92);
+      ctx.fillText('ZONE B · Harmonic Whip', W * 0.72, 92);
 
       // Wind streaks
       ctx.strokeStyle = 'rgba(255,255,255,0.55)';
