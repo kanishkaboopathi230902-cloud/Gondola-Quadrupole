@@ -138,7 +138,7 @@
     <div class="card title-card">
       <div>
         <h1>Gravity Direction Changes</h1>
-        <div class="sub">Gravity shifts 90° clockwise after every 5th player action — anticipate the next direction</div>
+        <div class="sub">Gravity shifts 90° clockwise after every 3rd player action — adapt quickly</div>
       </div>
       <a href="index.html" class="btn">← Starter</a>
     </div>
@@ -229,7 +229,7 @@
 
     function registerAction() {
       actionCount++;
-      if (actionCount >= 5) {
+      if (actionCount >= 3) {
         actionCount = 0;
         gravIdx = (gravIdx + 1) % 4;
       }
@@ -246,7 +246,7 @@
       const g = GRAV[gravIdx];
       const nextG = GRAV[(gravIdx + 1) % 4];
       document.getElementById('gravArrow').style.transform = `rotate(${g.rot}deg)`;
-      document.getElementById('gravText').textContent = `${g.name} · ${actionCount}/5 (Next: ${nextG.name})`;
+      document.getElementById('gravText').textContent = `${g.name} · ${actionCount}/3 (Next: ${nextG.name})`;
       const polBtn = document.getElementById('polBtn');
       polBtn.textContent = polarity > 0 ? 'F · Focus' : 'D · Defocus';
       polBtn.className = 'btn ' + (polarity > 0 ? 'pol-f' : 'pol-d');
@@ -285,7 +285,7 @@
         const ion = ions[i];
         ion.u += duDt * dt;
 
-        let acc = g.gy * 34;
+        let acc = g.gy * 42;
         const dist = Math.abs(ion.u - sheaveU);
         if (dist < 0.14 && strength > 0) {
           const bell = Math.cos((dist / 0.14) * Math.PI * 0.5);
