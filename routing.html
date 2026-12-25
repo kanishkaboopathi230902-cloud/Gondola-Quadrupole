@@ -180,7 +180,17 @@
     }
 
     document.getElementById('kRange').addEventListener('input', (e) => { sheaves[selectedId].strength = Number(e.target.value); syncUI(); });
-    document.getElementById('polBtn').addEventListener('click', () => { sheaves[selectedId].polarity *= -1; syncUI(); });
+    document.getElementById('polBtn').addEventListener('click', () => {
+      const sh = sheaves[selectedId];
+      sh.polarity *= -1;
+      // Precision penalty: mistimed switching kicks nearby ions slightly off-axis
+      for (const ion of ions) {
+        if (Math.abs(ion.u - sh.u) < 0.11) {
+          ion.vd += (ion.d >= 0 ? 18 : -18);
+        }
+      }
+      syncUI();
+    });
     document.getElementById('resetBtn').addEventListener('click', () => { ions = []; cp1 = 0; cp2 = 0; goal = 0; syncUI(); });
     let last = performance.now();
     function loop(now) { const dt = Math.min((now - last) / 1000, 0.05); last = now; update(dt); draw(); requestAnimationFrame(loop); }
