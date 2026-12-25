@@ -131,6 +131,10 @@
 
     <div class="card stats-card">
       <div class="stat">
+        <span class="stat-label">Time Left</span>
+        <span id="statTime" class="stat-val good">45.0s</span>
+      </div>
+      <div class="stat">
         <span class="stat-label">Energy Pool</span>
         <span id="statEnergy" class="stat-val good">100%</span>
         <div class="battery"><div id="batFill" class="battery-fill" style="width:100%;"></div></div>
@@ -185,6 +189,9 @@
     ];
 
     let energy = 100; // 0..100
+    let timeLeft = 45.0;
+    const TARGET_HITS = 10;
+    let ended = false;
     let ions = [];
     let emitTimer = 0;
     let hits = 0, losses = 0;
@@ -208,7 +215,10 @@
       const fill = document.getElementById('batFill');
       fill.style.width = ePct + '%';
       fill.style.background = ePct <= 20 ? '#e11d48' : (ePct <= 45 ? '#d97706' : '#0f766e');
-      document.getElementById('statHits').textContent = hits;
+      const tEl = document.getElementById('statTime');
+      tEl.textContent = timeLeft.toFixed(1) + 's';
+      tEl.className = 'stat-val ' + (timeLeft <= 10 ? 'danger' : (timeLeft <= 20 ? 'warn' : 'good'));
+      document.getElementById('statHits').textContent = `${hits}/${TARGET_HITS}`;
       document.getElementById('statLoss').textContent = losses;
     }
 
@@ -216,7 +226,7 @@
       document.getElementById('sh' + sh.id).addEventListener('click', () => toggleSheave(sh.id));
     });
     document.getElementById('resetBtn').addEventListener('click', () => {
-      energy = 100; hits = 0; losses = 0; ions = [];
+      energy = 100; timeLeft = 45.0; ended = false; hits = 0; losses = 0; ions = [];
       sheaves.forEach((s) => { s.active = false; });
       syncUI();
     });
@@ -236,6 +246,13 @@
     }
 
     function update(dt) {
+      if (ended) return;
+      timeLeft = Math.max(0, timeLeft - dt);
+      if (timeLeft <= 0 || hits >= TARGET_HITS) {
+        ended = true;
+        syncUI();
+        return;
+      }
       const activeCount = sheaves.filter((s) => s.active).length;
       if (activeCount > 0) {
         energy = Math.max(0, energy - activeCount * 14.5 * dt);
