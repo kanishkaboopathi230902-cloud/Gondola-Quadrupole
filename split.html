@@ -114,6 +114,10 @@
 
     <div class="card stats-card">
       <div class="stat">
+        <span class="stat-label">Energy</span>
+        <span id="statEnergy" class="stat-val" style="color:#0f766e;">100%</span>
+      </div>
+      <div class="stat">
         <span class="stat-label">Active Field</span>
         <span id="fieldLabel" class="stat-val" style="color:#0284c7;">N–S · Upper</span>
       </div>
@@ -169,6 +173,7 @@
     }
 
     let routeUpper = true; // true = N-S (Alpha/Upper), false = S-N (Beta/Lower)
+    let energy = 100;
     let autoAlt = false;
     let autoTimer = 0;
     let ions = [];
@@ -176,6 +181,8 @@
     let countA = 0, countB = 0;
 
     function toggleField() {
+      if (energy < 4) return;
+      energy = Math.max(0, energy - 4);
       routeUpper = !routeUpper;
       syncUI();
     }
@@ -192,6 +199,7 @@
         lbl.textContent = 'S–N · Lower';
         lbl.style.color = '#6d28d9';
       }
+      document.getElementById('statEnergy').textContent = Math.round(energy) + '%';
       document.getElementById('autoBtn').textContent = 'Auto-Alternate: ' + (autoAlt ? 'On' : 'Off');
       document.getElementById('statA').textContent = countA;
       document.getElementById('statB').textContent = countB;
@@ -200,7 +208,7 @@
     document.getElementById('flipBtn').addEventListener('click', toggleField);
     document.getElementById('autoBtn').addEventListener('click', () => { autoAlt = !autoAlt; syncUI(); });
     document.getElementById('resetBtn').addEventListener('click', () => {
-      ions = []; countA = 0; countB = 0; routeUpper = true; autoAlt = false; syncUI();
+      ions = []; countA = 0; countB = 0; energy = 100; routeUpper = true; autoAlt = false; syncUI();
     });
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Space') { e.preventDefault(); toggleField(); }
@@ -218,6 +226,8 @@
     }
 
     function update(dt) {
+      energy = Math.min(100, energy + 6.5 * dt);
+      document.getElementById('statEnergy').textContent = Math.round(energy) + '%';
       if (autoAlt) {
         autoTimer += dt;
         if (autoTimer >= 0.45) { autoTimer = 0; toggleField(); }
