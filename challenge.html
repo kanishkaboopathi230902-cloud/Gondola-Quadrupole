@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gondola-Quadrupole — Dual-Target Challenge</title>
+  <style>
+    :root {
+      --bg-top: #b8d3ea;
+      --bg-mid: #d7e6f2;
+      --bg-bot: #eef3f7;
+      --ink: #132231;
+      --muted: #4b6178;
+      --panel: rgba(255, 255, 255, 0.9);
+      --border: rgba(19, 34, 49, 0.16);
+      --teal: #0f766e;
+      --sky: #0284c7;
+      --amber: #d97706;
+      --rose: #e11d48;
+      --violet: #6d28d9;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      color: var(--ink);
+      background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 58%, var(--bg-bot) 100%);
+      overflow: hidden;
+    }
+
+    #app { position: relative; width: 100vw; height: 100vh; }
+    canvas { display: block; width: 100%; height: 100%; cursor: pointer; }
+
+    .card {
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 6px 22px rgba(15, 35, 55, 0.1);
+    }
+
+    .topbar {
+      position: absolute;
+      top: 12px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: none;
+    }
+    .topbar > * { pointer-events: auto; }
+
+    .title-card {
+      padding: 9px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .title-card h1 { margin: 0; font-size: 15px; font-weight: 800; letter-spacing: -0.01em; }
+    .title-card .sub { font-size: 11px; color: var(--muted); margin-top: 1px; }
+
+    .stats-card {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 8px 14px;
+    }
+    .stat { display: flex; flex-direction: column; align-items: flex-end; }
+    .stat-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; font-weight: 700; }
+    .stat-val { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .stat-val.alpha { color: var(--sky); }
+    .stat-val.beta { color: var(--violet); }
+    .stat-val.warn { color: var(--amber); }
+    .stat-val.danger { color: var(--rose); }
+
+    .grav-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 10px;
+      border-radius: 9px;
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .grav-arrow {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--ink);
+      color: #fff;
+      font-size: 14px;
+      transition: transform 0.25s ease;
+    }
+    .grav-flash {
+      position: absolute;
+      top: 74px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: var(--ink);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .grav-flash.show { opacity: 1; }
+
+    .dock {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 14px;
+      flex-wrap: wrap;
+      max-width: calc(100vw - 24px);
+    }
+    .sheave-tabs { display: flex; gap: 5px; }
+    .btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--ink);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.12s ease;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+    }
+    .btn:hover { background: #f1f5f9; border-color: rgba(19,34,49,0.3); }
+    .btn.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .btn.primary { background: var(--teal); color: #fff; border-color: var(--teal); }
+    .btn.primary:hover { background: #0c5e57; }
+    .btn.pol-pos { color: var(--sky); background: #f0f9ff; border-color: rgba(2,132,199,0.35); }
+    .btn.pol-neg { color: var(--amber); background: #fffbeb; border-color: rgba(217,119,6,0.35); }
+
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      border-left: 1px solid var(--border);
+      padding-left: 12px;
+    }
+    .ctrl-group label { color: var(--muted); font-weight: 700; white-space: nowrap; }
+    .ctrl-group input[type="range"] { width: 105px; accent-color: var(--teal); cursor: pointer; }
+    .mono { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 38px; text-align: right; }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.42);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+    }
+    .overlay.show { display: flex; }
+    .modal {
+      padding: 22px 26px;
+      max-width: 400px;
+      text-align: center;
+    }
+    .modal h2 { margin: 0 0 8px; font-size: 20px; }
+    .modal p { margin: 0 0 16px; font-size: 13px; color: var(--muted); line-height: 1.5; }
+    .modal-actions { display: flex; gap: 10px; justify-content: center; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <canvas id="scene"></canvas>
+
+    <div class="topbar">
+      <div class="card title-card">
+        <div>
+          <h1>Gondola-Quadrupole · Dual-Target Challenge</h1>
+          <div class="sub">Split lanes · Gravity shifts 90° CW every 5th action</div>
+        </div>
+        <a href="index.html" class="btn">← Starter</a>
+      </div>
+
+      <div class="card stats-card">
+        <div class="grav-badge" title="Current gravity direction and actions until next 90° clockwise shift">
+          <span id="gravArrow" class="grav-arrow">↓</span>
+          <span id="gravText">Down · 0/5</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Peak A (Alpha)</span>
+          <span id="statA" class="stat-val alpha">0/12</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Peak B (Beta)</span>
+          <span id="statB" class="stat-val beta">0/12</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Time Left</span>
+          <span id="statTime" class="stat-val">75.0s</span>
+        </div>
+      </div>
+    </div>
+
+    <div id="gravFlash" class="grav-flash">Gravity shifted 90° clockwise!</div>
+
+    <div class="card dock">
+      <div class="sheave-tabs" id="sheaveTabs"></div>
+
+      <div class="ctrl-group">
+        <label for="strengthRange">k</label>
+        <input id="strengthRange" type="range" min="0" max="100" step="1" value="55" />
+        <span id="strengthVal" class="mono">0.55</span>
+      </div>
+
+      <div class="ctrl-group">
+        <button id="polBtn" class="btn pol-pos">F · Focus</button>
+      </div>
+
+      <div class="ctrl-group">
+        <label>Split</label>
+        <button id="splitBtn" class="btn">50/50</button>
+      </div>
+
+      <div class="ctrl-group">
+        <button id="pauseBtn" class="btn">Pause</button>
+        <button id="resetBtn" class="btn primary">Retry</button>
+      </div>
+    </div>
+
+    <div id="endOverlay" class="overlay">
+      <div class="card modal">
+        <h2 id="endTitle">Challenge Complete!</h2>
+        <p id="endBody"></p>
+        <div class="modal-actions">
+          <a href="index.html" class="btn">Starter Stage</a>
+          <button id="overlayRetry" class="btn primary">Play Again</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('scene');
+    const ctx = canvas.getContext('2d');
+
+    let W = 1280, H = 720;
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth;
+      H = window.innerHeight;
+      canvas.width = Math.floor(W * dpr);
+      canvas.height = Math.floor(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    const TARGET_HITS = 12;
+    const TIME_LIMIT = 75.0;
+    const SPLIT_U = 0.42;
+    const HALF_MAIN = 30;
+    const HALF_BRANCH = 24;
+
+    function tubeX(u) {
+      const padL = Math.max(82, W * 0.08);
+      const padR = Math.max(88, W * 0.09);
+      return padL + u * (W - padL - padR);
+    }
+
+    // Main trunk centerline (0..SPLIT_U) and two split lanes (SPLIT_U..1)
+    function laneY(u, lane) {
+      const mid = H * 0.50;
+      const baseWave = Math.sin(u * Math.PI * 2 - 0.3) * Math.min(H * 0.08, 56);
+      if (u <= SPLIT_U) return mid + baseWave;
+      const t = (u - SPLIT_U) / (1 - SPLIT_U);
+      const smooth = t * t * (3 - 2 * t);
+      const spread = Math.min(H * 0.19, 132) * smooth;
+      const laneWave = Math.sin(t * Math.PI * 1.5) * 18 * t;
+      return mid + baseWave + (lane === 'alpha' ? -spread - laneWave : spread + laneWave);
+    }
+
+    function laneSlope(u, lane) {
+      const eps = 0.002;
+      return Math.atan2(
+        laneY(u + eps, lane) - laneY(u - eps, lane),
+        tubeX(u + eps) - tubeX(u - eps)
+      );
+    }
+
+    function cableY(u) {
+      return H * 0.18 + Math.sin(u * Math.PI) * 48;
+    }
+
+    // Gravity cycles 90° clockwise every 5th action: 0=Down, 1=Left, 2=Up, 3=Right
+    const GRAV_STATES = [
+      { name: 'Down',  rot: 0,   gx: 0,  gy: 1  },
+      { name: 'Left',  rot: 90,  gx: -1, gy: 0  },
+      { name: 'Up',    rot: 180, gx: 0,  gy: -1 },
+      { name: 'Right', rot: 270, gx: 1,  gy: 0  },
+    ];
+    let gravIndex = 0;
+    let actionCount = 0;
+    let flashTimer = 0;
+
+    function registerAction() {
+      actionCount++;
+      if (actionCount >= 5) {
+        actionCount = 0;
+        gravIndex = (gravIndex + 1) % 4;
+        flashTimer = 1.6;
+        const g = GRAV_STATES[gravIndex];
+        const flashEl = document.getElementById('gravFlash');
+        flashEl.textContent = `5th action — Gravity shifted 90° CW to ${g.name}!`;
+        flashEl.classList.add('show');
+      }
+      syncHud();
+    }
+
+    // Quadrupole sheaves across trunk + split lanes
+    const sheaves = [
+      { id: 0, name: 'Trunk Q1', u: 0.24, lane: 'main',  strength: 52, polarity: 1, radiusU: 0.08 },
+      { id: 1, name: 'Alpha Q2', u: 0.66, lane: 'alpha', strength: 48, polarity: 1, radiusU: 0.085 },
+      { id: 2, name: 'Beta Q3',  u: 0.66, lane: 'beta',  strength: 48, polarity: 1, radiusU: 0.085 },
+      { id: 3, name: 'Alpha Q4', u: 0.86, lane: 'alpha', strength: 40, polarity: 1, radiusU: 0.07 },
+      { id: 4, name: 'Beta Q5',  u: 0.86, lane: 'beta',  strength: 40, polarity: 1, radiusU: 0.07 },
+    ];
+    let selectedId = 0;
+
+    // Splitter modes: 0 = 50/50, 1 = Alpha, 2 = Beta
+    const SPLIT_MODES = ['50/50', 'Alpha', 'Beta'];
+    let splitMode = 0;
+    let splitFlip = 0;
+
+    let ions = [];
+    let sparks = [];
+    let hitsA = 0, hitsB = 0;
+    let timeLeft = TIME_LIMIT;
+    let emitTimer = 0;
+    let paused = false;
+    let gameOver = false;
+
+    function spawnIon() {
+      const laneChoice = splitMode === 1 ? 'alpha' : (splitMode === 2 ? 'beta' : (splitFlip++ % 2 === 0 ? 'alpha' : 'beta'));
+      const offset = (Math.random() - 0.5) * 14;
+      ions.push({
+        u: 0,
+        d: offset,
+        vd: (Math.random() - 0.5) * 34,
+        lane: 'main',
+        targetLane: laneChoice,
+        trail: []
+      });
+    }
+
+    function spawnSparks(x, y, color) {
+      for (let i = 0; i < 6; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const s = 30 + Math.random() * 65;
+        sparks.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.4, maxLife: 0.4, color });
+      }
+    }
+
+    function endGame(won) {
+      gameOver = true;
+      const overlay = document.getElementById('endOverlay');
+      document.getElementById('endTitle').textContent = won ? 'Dual-Target Cleared!' : 'Time Expired';
+      document.getElementById('endBody').textContent = won
+        ? `Both lanes hit ${TARGET_HITS} ions with ${timeLeft.toFixed(1)}s left while navigating gravity shifts!`
+        : `Reached Peak A: ${hitsA}/${TARGET_HITS} and Peak B: ${hitsB}/${TARGET_HITS}. Balance the split gate and tune sheaves ahead of each 5th-action gravity shift.`;
+      overlay.classList.add('show');
+    }
+
+    function updateSim(dt) {
+      if (paused || gameOver) return;
+
+      timeLeft = Math.max(0, timeLeft - dt);
+      if (timeLeft <= 0) {
+        syncHud();
+        endGame(false);
+        return;
+      }
+
+      if (flashTimer > 0) {
+        flashTimer -= dt;
+        if (flashTimer <= 0) document.getElementById('gravFlash').classList.remove('show');
+      }
+
+      emitTimer += dt;
+      if (emitTimer >= 0.28) {
+        emitTimer = 0;
+        spawnIon();
+      }
+
+      const g = GRAV_STATES[gravIndex];
+      const spanPx = Math.max(420, tubeX(1) - tubeX(0));
+      // Gravity along X (Left/Right) speeds up or slows down drift
+      const baseSpeed = 140 + g.gx * 34;
+
+      for (let i = ions.length - 1; i >= 0; i--) {
+        const ion = ions[i];
+        ion.u += (baseSpeed / spanPx) * dt;
+
+        if (ion.lane === 'main' && ion.u >= SPLIT_U) {
+          ion.lane = ion.targetLane;
+          ion.d *= 0.65;
+        }
+
+        const currentLane = ion.lane === 'main' ? 'alpha' : ion.lane;
+        const halfW = ion.lane === 'main' ? HALF_MAIN : HALF_BRANCH;
+
+        // Gravity pulls transversely when Up/Down
+        let acc = g.gy * 32;
+
+        // Quadrupole focusing forces for matching lane
+        for (const sh of sheaves) {
+          if (sh.lane !== ion.lane) continue;
+          const distU = Math.abs(ion.u - sh.u);
+          if (distU < sh.radiusU && sh.strength > 0) {
+            const bell = Math.cos((distU / sh.radiusU) * Math.PI * 0.5);
+            const k = (sh.strength / 100) * 16.5 * bell;
+            acc += sh.polarity > 0 ? -k * ion.d : (k * 0.45) * ion.d;
+          }
+        }
+
+        ion.vd += acc * dt;
+        ion.vd *= Math.pow(0.84, dt);
+        ion.d += ion.vd * dt;
+
+        const cx = tubeX(ion.u);
+        const cy = laneY(ion.u, currentLane);
+        const ang = laneSlope(ion.u, currentLane);
+        const px = cx - Math.sin(ang) * ion.d;
+        const py = cy + Math.cos(ang) * ion.d;
+
+        ion.trail.push({ x: px, y: py });
+        if (ion.trail.length > 12) ion.trail.shift();
+
+        if (Math.abs(ion.d) >= halfW - 3) {
+          spawnSparks(px, py, '#e11d48');
+          ions.splice(i, 1);
+          continue;
+        }
+
+        if (ion.u >= 1) {
+          if (ion.lane === 'alpha') {
+            hitsA = Math.min(TARGET_HITS, hitsA + 1);
+            spawnSparks(px, py, '#0284c7');
+          } else {
+            hitsB = Math.min(TARGET_HITS, hitsB + 1);
+            spawnSparks(px, py, '#6d28d9');
+          }
+          ions.splice(i, 1);
+          if (hitsA >= TARGET_HITS && hitsB >= TARGET_HITS) {
+            syncHud();
+            endGame(true);
+            return;
+          }
+        }
+      }
+
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const s = sparks[i];
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+        s.life -= dt;
+        if (s.life <= 0) sparks.splice(i, 1);
+      }
+
+      syncHud();
+    }
+
+    function drawBackground() {
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      ctx.lineTo(0, H * 0.65);
+      ctx.lineTo(W * 0.18, H * 0.42);
+      ctx.lineTo(W * 0.36, H * 0.56);
+      ctx.lineTo(W * 0.55, H * 0.31);
+      ctx.lineTo(W * 0.74, H * 0.48);
+      ctx.lineTo(W * 0.90, H * 0.28);
+      ctx.lineTo(W, H * 0.44);
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.fillStyle = '#c1d6e5';
+      ctx.fill();
+
+      // Tramway cable
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      for (let i = 0; i <= 70; i++) {
+        const u = i / 70;
+        const x = tubeX(u), y = cableY(u);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
+    function drawTubeSegment(uStart, uEnd, lane, halfW, tint) {
+      const segs = 48;
+      const top = [], bot = [], mid = [];
+      for (let i = 0; i <= segs; i++) {
+        const u = uStart + (uEnd - uStart) * (i / segs);
+        const cx = tubeX(u), cy = laneY(u, lane);
+        const ang = laneSlope(u, lane);
+        const nx = -Math.sin(ang), ny = Math.cos(ang);
+        mid.push({ x: cx, y: cy });
+        top.push({ x: cx - nx * halfW, y: cy - ny * halfW });
+        bot.push({ x: cx + nx * halfW, y: cy + ny * halfW });
+      }
+      ctx.beginPath();
+      ctx.moveTo(top[0].x, top[0].y);
+      for (let i = 1; i <= segs; i++) ctx.lineTo(top[i].x, top[i].y);
+      for (let i = segs; i >= 0; i--) ctx.lineTo(bot[i].x, bot[i].y);
+      ctx.closePath();
+      ctx.fillStyle = tint;
+      ctx.fill();
+
+      ctx.save();
+      ctx.setLineDash([5, 5]);
+      ctx.strokeStyle = 'rgba(19,34,49,0.22)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(mid[0].x, mid[0].y);
+      for (let i = 1; i <= segs; i++) ctx.lineTo(mid[i].x, mid[i].y);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(top[0].x, top[0].y);
+      for (let i = 1; i <= segs; i++) ctx.lineTo(top[i].x, top[i].y);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(bot[0].x, bot[0].y);
+      for (let i = 1; i <= segs; i++) ctx.lineTo(bot[i].x, bot[i].y);
+      ctx.stroke();
+    }
+
+    function drawTubesAndStations() {
+      drawTubeSegment(0, SPLIT_U, 'alpha', HALF_MAIN, 'rgba(255,255,255,0.62)');
+      drawTubeSegment(SPLIT_U, 1, 'alpha', HALF_BRANCH, 'rgba(224,242,254,0.62)');
+      drawTubeSegment(SPLIT_U, 1, 'beta', HALF_BRANCH, 'rgba(237,233,254,0.62)');
+
+      // Split node badge
+      const sx = tubeX(SPLIT_U), sy = laneY(SPLIT_U, 'alpha');
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(sx, sy, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.font = '700 9px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('SPLIT', sx, sy);
+
+      // Peak A & Peak B collectors
+      for (const [lane, label, color] of [['alpha', `Peak A ${hitsA}/${TARGET_HITS}`, '#0284c7'], ['beta', `Peak B ${hitsB}/${TARGET_HITS}`, '#6d28d9']]) {
+        const x = tubeX(1), y = laneY(1, lane);
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.roundRect(x - 6, y - HALF_BRANCH - 3, 20, (HALF_BRANCH + 3) * 2, 5);
+        ctx.fill();
+        ctx.fillStyle = '#132231';
+        ctx.font = '700 11px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(label, x + 2, y + HALF_BRANCH + 18);
+      }
+    }
+
+    function drawSheaves() {
+      for (const sh of sheaves) {
+        const lane = sh.lane === 'main' ? 'alpha' : sh.lane;
+        const x = tubeX(sh.u), y = laneY(sh.u, lane);
+        const cy = cableY(sh.u);
+        const isSel = sh.id === selectedId;
+        const col = sh.polarity > 0 ? (sh.lane === 'beta' ? '#6d28d9' : '#0284c7') : '#d97706';
+
+        ctx.strokeStyle = isSel ? col : 'rgba(51,65,85,0.45)';
+        ctx.lineWidth = isSel ? 2.6 : 1.5;
+        ctx.beginPath();
+        ctx.moveTo(x, cy);
+        ctx.lineTo(x, y - (sh.lane === 'main' ? HALF_MAIN : HALF_BRANCH));
+        ctx.stroke();
+
+        ctx.fillStyle = isSel ? col : '#fff';
+        ctx.strokeStyle = isSel ? col : '#334155';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(x, cy, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        const halfW = sh.lane === 'main' ? HALF_MAIN : HALF_BRANCH;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(laneSlope(sh.u, lane));
+        ctx.fillStyle = isSel ? col : '#ffffff';
+        ctx.strokeStyle = isSel ? col : '#334155';
+        ctx.lineWidth = 2;
+        for (const sgn of [-1, 1]) {
+          ctx.beginPath();
+          ctx.roundRect(-11, sgn * (halfW + 1) + (sgn < 0 ? -9 : 0), 22, 9, 3);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
+    function drawIons() {
+      for (const ion of ions) {
+        const col = ion.targetLane === 'alpha' ? '#0284c7' : '#6d28d9';
+        if (ion.trail.length > 1) {
+          ctx.beginPath();
+          ctx.moveTo(ion.trail[0].x, ion.trail[0].y);
+          for (let i = 1; i < ion.trail.length; i++) ctx.lineTo(ion.trail[i].x, ion.trail[i].y);
+          ctx.strokeStyle = col + '66';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+        const h = ion.trail[ion.trail.length - 1];
+        if (!h) continue;
+        ctx.beginPath();
+        ctx.arc(h.x, h.y, 3.8, 0, Math.PI * 2);
+        ctx.fillStyle = col;
+        ctx.fill();
+      }
+      for (const s of sparks) {
+        ctx.globalAlpha = Math.max(0, s.life / s.maxLife);
+        ctx.fillStyle = s.color;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+      drawBackground();
+      drawTubesAndStations();
+      drawSheaves();
+      drawIons();
+    }
+
+    let last = performance.now();
+    function loop(now) {
+      const dt = Math.min((now - last) / 1000, 0.05);
+      last = now;
+      updateSim(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    // Controls
+    const tabsEl = document.getElementById('sheaveTabs');
+    const strengthRange = document.getElementById('strengthRange');
+    const strengthVal = document.getElementById('strengthVal');
+    const polBtn = document.getElementById('polBtn');
+    const splitBtn = document.getElementById('splitBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+
+    function renderTabs() {
+      tabsEl.innerHTML = '';
+      for (const sh of sheaves) {
+        const b = document.createElement('button');
+        b.className = 'btn' + (sh.id === selectedId ? ' active' : '');
+        b.textContent = sh.name;
+        b.onclick = () => { selectedId = sh.id; syncControls(); };
+        tabsEl.appendChild(b);
+      }
+    }
+
+    function syncControls() {
+      const sh = sheaves[selectedId];
+      strengthRange.value = sh.strength;
+      strengthVal.textContent = (sh.strength / 100).toFixed(2);
+      polBtn.textContent = sh.polarity > 0 ? 'F · Focus' : 'D · Defocus';
+      polBtn.className = 'btn ' + (sh.polarity > 0 ? 'pol-pos' : 'pol-neg');
+      splitBtn.textContent = SPLIT_MODES[splitMode];
+      renderTabs();
+    }
+
+    function syncHud() {
+      const g = GRAV_STATES[gravIndex];
+      document.getElementById('gravArrow').style.transform = `rotate(${g.rot}deg)`;
+      document.getElementById('gravText').textContent = `${g.name} · ${actionCount}/5`;
+      document.getElementById('statA').textContent = `${hitsA}/${TARGET_HITS}`;
+      document.getElementById('statB').textContent = `${hitsB}/${TARGET_HITS}`;
+      const tEl = document.getElementById('statTime');
+      tEl.textContent = `${timeLeft.toFixed(1)}s`;
+      tEl.className = 'stat-val ' + (timeLeft <= 12 ? 'danger' : (timeLeft <= 25 ? 'warn' : ''));
+    }
+
+    strengthRange.addEventListener('change', () => {
+      sheaves[selectedId].strength = Number(strengthRange.value);
+      registerAction();
+      syncControls();
+    });
+    strengthRange.addEventListener('input', () => {
+      sheaves[selectedId].strength = Number(strengthRange.value);
+      strengthVal.textContent = (sheaves[selectedId].strength / 100).toFixed(2);
+    });
+    polBtn.addEventListener('click', () => {
+      sheaves[selectedId].polarity *= -1;
+      registerAction();
+      syncControls();
+    });
+    splitBtn.addEventListener('click', () => {
+      splitMode = (splitMode + 1) % 3;
+      registerAction();
+      syncControls();
+    });
+    pauseBtn.addEventListener('click', () => {
+      paused = !paused;
+      pauseBtn.textContent = paused ? 'Resume' : 'Pause';
+    });
+
+    function resetAll() {
+      sheaves[0].strength = 52; sheaves[0].polarity = 1;
+      sheaves[1].strength = 48; sheaves[1].polarity = 1;
+      sheaves[2].strength = 48; sheaves[2].polarity = 1;
+      sheaves[3].strength = 40; sheaves[3].polarity = 1;
+      sheaves[4].strength = 40; sheaves[4].polarity = 1;
+      splitMode = 0; gravIndex = 0; actionCount = 0; flashTimer = 0;
+      ions = []; sparks = []; hitsA = 0; hitsB = 0;
+      timeLeft = TIME_LIMIT; paused = false; gameOver = false;
+      pauseBtn.textContent = 'Pause';
+      document.getElementById('endOverlay').classList.remove('show');
+      document.getElementById('gravFlash').classList.remove('show');
+      syncControls(); syncHud();
+    }
+
+    document.getElementById('resetBtn').addEventListener('click', resetAll);
+    document.getElementById('overlayRetry').addEventListener('click', resetAll);
+
+    canvas.addEventListener('click', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+      for (const sh of sheaves) {
+        const lane = sh.lane === 'main' ? 'alpha' : sh.lane;
+        const sx = tubeX(sh.u), sy = laneY(sh.u, lane);
+        if (Math.hypot(mx - sx, my - sy) < 38) {
+          selectedId = sh.id;
+          syncControls();
+          return;
+        }
+      }
+    });
+
+    syncControls();
+    syncHud();
+    spawnIon();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
