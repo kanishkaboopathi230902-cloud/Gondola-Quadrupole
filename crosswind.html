@@ -122,8 +122,8 @@
   <div class="topbar">
     <div class="card title-card">
       <div>
-        <h1>Crosswind &amp; Cable Sway</h1>
-        <div class="sub">Mild alpine crosswinds sway the haul cable — tune quadrupole fields to hold focus</div>
+        <h1>Crosswind &amp; Cable Sway — High Gusts</h1>
+        <div class="sub">Stronger alpine gusts sway the haul cable sharply — react quickly to hold ion focus</div>
       </div>
       <a href="index.html" class="btn">← Starter</a>
     </div>
@@ -159,7 +159,7 @@
 
     <div class="ctrl">
       <label for="windRange">Wind</label>
-      <input id="windRange" type="range" min="0" max="100" step="5" value="45" />
+      <input id="windRange" type="range" min="0" max="100" step="5" value="80" />
     </div>
 
     <div class="ctrl">
@@ -185,14 +185,14 @@
 
     const HALF_W = 34;
     let time = 0;
-    let windAmp = 0.45; // 0..1
+    let windAmp = 0.80; // 0..1
 
     function windSpeed() {
-      return (Math.sin(time * 0.9) * 0.7 + Math.sin(time * 2.1) * 0.3) * windAmp * 8.5;
+      return (Math.sin(time * 1.15) * 0.65 + Math.sin(time * 2.8) * 0.35) * windAmp * 14.0;
     }
 
     function cableSway(u) {
-      return Math.sin(u * Math.PI) * windSpeed() * 3.8;
+      return Math.sin(u * Math.PI) * windSpeed() * 4.8;
     }
 
     const tubeX = (u) => Math.max(85, W * 0.08) + u * (W - Math.max(170, W * 0.16));
@@ -264,8 +264,8 @@
         const ion = ions[i];
         ion.u += duDt * dt;
 
-        // Mild crosswind nudges ions transversely as the cable sways
-        let acc = ws * 4.2;
+        // Stronger crosswind gusts nudge ions transversely as the cable sways
+        let acc = ws * 6.2;
 
         for (const sh of sheaves) {
           const swayOffset = cableSway(sh.u) * 0.45;
@@ -455,8 +455,8 @@
       sheaves[0].strength = 58; sheaves[0].polarity = 1;
       sheaves[1].strength = 62; sheaves[1].polarity = 1;
       sheaves[2].strength = 58; sheaves[2].polarity = 1;
-      windAmp = 0.45;
-      document.getElementById('windRange').value = 45;
+      windAmp = 0.80;
+      document.getElementById('windRange').value = 80;
       ions = []; hits = 0; losses = 0; recent.length = 0;
       document.getElementById('statAcc').textContent = '0%';
       document.getElementById('statHL').textContent = '0 / 0';
