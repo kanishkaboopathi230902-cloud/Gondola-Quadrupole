@@ -143,6 +143,10 @@
 
     <div class="card stats-card">
       <div class="stat">
+        <span class="stat-label">Energy</span>
+        <span id="statEnergy" class="stat-val good">100%</span>
+      </div>
+      <div class="stat">
         <span class="stat-label">Config</span>
         <span id="cfgLabel" class="stat-val" style="color:#0284c7;">N–S–N–S</span>
       </div>
@@ -209,6 +213,7 @@
     let emitTimer = 0;
     let stableHits = 0;
     let lost = 0;
+    let energy = 100;
 
     // Global beam envelope readout (tracks worst active ion)
     let envY = 8, envX = 8;
@@ -221,6 +226,8 @@
     };
 
     function toggleField() {
+      if (energy < 5) return;
+      energy = Math.max(0, energy - 5);
       polarity *= -1;
       syncUI();
     }
@@ -243,6 +250,7 @@
         yRole.textContent = 'Defocusing'; yRole.style.color = '#d97706';
         xRole.textContent = 'Focusing'; xRole.style.color = '#0284c7';
       }
+      document.getElementById('statEnergy').textContent = Math.round(energy) + '%';
       document.getElementById('statStable').textContent = `${stableHits}/${TARGET}`;
       document.getElementById('statLost').textContent = lost;
     }
@@ -250,7 +258,7 @@
     document.getElementById('flipBtn').addEventListener('click', toggleField);
     document.getElementById('kRange').addEventListener('input', (e) => { gradient = Number(e.target.value); });
     document.getElementById('resetBtn').addEventListener('click', () => {
-      ions = []; stableHits = 0; lost = 0; polarity = 1; envY = 8; envX = 8;
+      ions = []; stableHits = 0; lost = 0; energy = 100; polarity = 1; envY = 8; envX = 8;
       syncUI();
     });
     window.addEventListener('keydown', (e) => {
@@ -269,6 +277,8 @@
     }
 
     function update(dt) {
+      energy = Math.min(100, energy + 4.5 * dt);
+      document.getElementById('statEnergy').textContent = Math.round(energy) + '%';
       emitTimer += dt;
       if (emitTimer >= 0.32) {
         emitTimer = 0;
