@@ -191,8 +191,8 @@
     <div class="topbar">
       <div class="card title-card">
         <div>
-          <h1>Gondola-Quadrupole · Dual-Target Challenge</h1>
-          <div class="sub">Split lanes · Gravity shifts 90° CW every 5th action</div>
+          <h1>Gondola-Quadrupole · Final Challenge</h1>
+          <div class="sub">Split lanes · Dual targets · Limited energy · 5-act gravity · Crosswind sway</div>
         </div>
         <a href="index.html" class="btn">← Starter</a>
       </div>
@@ -307,8 +307,12 @@
       );
     }
 
+    let simTime = 0;
+    function windSpeed() {
+      return (Math.sin(simTime * 1.2) * 0.65 + Math.sin(simTime * 2.7) * 0.35) * 9.5;
+    }
     function cableY(u) {
-      return H * 0.18 + Math.sin(u * Math.PI) * 48;
+      return H * 0.18 + Math.sin(u * Math.PI) * 48 + Math.sin(u * Math.PI * 2) * windSpeed() * 2.8;
     }
 
     // Gravity cycles 90° clockwise every 5th action: 0=Down, 1=Left, 2=Up, 3=Right
@@ -393,6 +397,8 @@
 
     function updateSim(dt) {
       if (paused || gameOver) return;
+      simTime += dt;
+      const ws = windSpeed();
 
       const load = sheaves.reduce((sum, s) => sum + s.strength / 100, 0);
       if (load > 2.0) {
@@ -439,8 +445,8 @@
         const currentLane = ion.lane === 'main' ? 'alpha' : ion.lane;
         const halfW = ion.lane === 'main' ? HALF_MAIN : HALF_BRANCH;
 
-        // Gravity pulls transversely when Up/Down
-        let acc = g.gy * 32;
+        // Gravity pulls transversely when Up/Down + mild crosswind nudge
+        let acc = g.gy * 32 + ws * 2.2;
 
         // Quadrupole focusing forces for matching lane
         for (const sh of sheaves) {
