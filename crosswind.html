@@ -130,6 +130,10 @@
 
     <div class="card stats-card">
       <div class="stat">
+        <span class="stat-label">Sway Pattern</span>
+        <span id="statPattern" class="stat-val" style="color:#6d28d9;">Uniform</span>
+      </div>
+      <div class="stat">
         <span class="stat-label">Crosswind</span>
         <span id="statWind" class="stat-val" style="color:#0284c7;">0.0 m/s</span>
       </div>
@@ -191,8 +195,14 @@
       return (Math.sin(time * 1.15) * 0.65 + Math.sin(time * 2.8) * 0.35) * windAmp * 14.0;
     }
 
+    const PATTERNS = ['Uniform', 'Counter-Wave', 'Harmonic Whip'];
+    let patternIdx = 0;
+
     function cableSway(u) {
-      return Math.sin(u * Math.PI) * windSpeed() * 4.8;
+      const ws = windSpeed();
+      if (patternIdx === 0) return Math.sin(u * Math.PI) * ws * 4.8;
+      if (patternIdx === 1) return Math.sin(u * Math.PI * 2) * ws * 5.2;
+      return Math.sin(u * Math.PI * 3 + time * 1.6) * ws * 4.4;
     }
 
     const tubeX = (u) => Math.max(85, W * 0.08) + u * (W - Math.max(170, W * 0.16));
@@ -244,6 +254,8 @@
 
     function update(dt) {
       time += dt;
+      patternIdx = Math.floor(time / 10) % PATTERNS.length;
+      document.getElementById('statPattern').textContent = PATTERNS[patternIdx];
       const ws = windSpeed();
       document.getElementById('statWind').textContent = `${ws >= 0 ? '→ ' : '← '}${Math.abs(ws).toFixed(1)} m/s`;
 
