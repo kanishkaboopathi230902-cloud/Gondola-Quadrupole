@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gondola-Quadrupole — Limited Energy Management</title>
+  <style>
+    :root {
+      --bg-top: #c6ddee;
+      --bg-bot: #eef4f8;
+      --ink: #162636;
+      --muted: #4d6379;
+      --panel: rgba(255, 255, 255, 0.92);
+      --border: rgba(22, 38, 54, 0.14);
+      --sky: #0284c7;
+      --amber: #d97706;
+      --teal: #0f766e;
+      --rose: #e11d48;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      color: var(--ink);
+      background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bot) 100%);
+      overflow: hidden;
+    }
+
+    canvas { display: block; width: 100vw; height: 100vh; cursor: pointer; }
+
+    .card {
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 6px 20px rgba(15, 35, 55, 0.08);
+    }
+
+    .topbar {
+      position: absolute;
+      top: 14px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .title-card {
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .title-card h1 { margin: 0; font-size: 15px; font-weight: 800; }
+    .title-card .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    .stats-card {
+      padding: 9px 14px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .stat { display: flex; flex-direction: column; align-items: flex-end; }
+    .stat-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 700; }
+    .stat-val { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .stat-val.good { color: var(--teal); }
+    .stat-val.warn { color: var(--amber); }
+    .stat-val.danger { color: var(--rose); }
+
+    .battery {
+      width: 110px;
+      height: 10px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      overflow: hidden;
+      margin-top: 3px;
+    }
+    .battery-fill {
+      height: 100%;
+      background: var(--teal);
+      transition: width 0.08s linear, background 0.15s ease;
+    }
+
+    .dock {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 15px;
+      flex-wrap: wrap;
+      max-width: calc(100vw - 28px);
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--ink);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      transition: all 0.12s ease;
+    }
+    .btn:hover { background: #f1f5f9; }
+    .btn.on { background: var(--sky); color: #fff; border-color: var(--sky); }
+    .btn.primary { background: var(--teal); border-color: var(--teal); color: #fff; }
+  </style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <div class="topbar">
+    <div class="card title-card">
+      <div>
+        <h1>Limited Energy Management</h1>
+        <div class="sub">Activate sheaves only as ions pass (click or press 1 / 2 / 3) to conserve energy</div>
+      </div>
+      <a href="index.html" class="btn">← Starter</a>
+    </div>
+
+    <div class="card stats-card">
+      <div class="stat">
+        <span class="stat-label">Energy Pool</span>
+        <span id="statEnergy" class="stat-val good">100%</span>
+        <div class="battery"><div id="batFill" class="battery-fill" style="width:100%;"></div></div>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Guided Hits</span>
+        <span id="statHits" class="stat-val good">0</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Wall Losses</span>
+        <span id="statLoss" class="stat-val">0</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card dock">
+    <button id="sh0" class="btn">1 · Sheave 1 (Off)</button>
+    <button id="sh1" class="btn">2 · Sheave 2 (Off)</button>
+    <button id="sh2" class="btn">3 · Sheave 3 (Off)</button>
+    <button id="resetBtn" class="btn primary">Reset Energy</button>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('scene');
+    const ctx = canvas.getContext('2d');
+
+    let W = 1280, H = 720;
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth;
+      H = window.innerHeight;
+      canvas.width = Math.floor(W * dpr);
+      canvas.height = Math.floor(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    const HALF_W = 34;
+    const tubeX = (u) => Math.max(85, W * 0.08) + u * (W - Math.max(170, W * 0.16));
+    const tubeY = (u) => H * 0.54 + Math.sin(u * Math.PI * 1.9 - 0.35) * Math.min(H * 0.13, 95);
+    const tubeSlope = (u) => {
+      const e = 0.002;
+      return Math.atan2(tubeY(u + e) - tubeY(u - e), tubeX(u + e) - tubeX(u - e));
+    };
+    const cableY = (u) => H * 0.21 + Math.sin(u * Math.PI) * 48;
+
+    const sheaves = [
+      { id: 0, name: 'Sheave 1', u: 0.25, active: false },
+      { id: 1, name: 'Sheave 2', u: 0.50, active: false },
+      { id: 2, name: 'Sheave 3', u: 0.75, active: false },
+    ];
+
+    let energy = 100; // 0..100
+    let ions = [];
+    let emitTimer = 0;
+    let hits = 0, losses = 0;
+
+    function toggleSheave(id) {
+      if (energy <= 0 && !sheaves[id].active) return;
+      sheaves[id].active = !sheaves[id].active;
+      syncUI();
+    }
+
+    function syncUI() {
+      for (const sh of sheaves) {
+        const b = document.getElementById('sh' + sh.id);
+        b.className = 'btn' + (sh.active ? ' on' : '');
+        b.textContent = `${sh.id + 1} · ${sh.name} (${sh.active ? 'ON' : 'Off'})`;
+      }
+      const eEl = document.getElementById('statEnergy');
+      const ePct = Math.round(energy);
+      eEl.textContent = ePct + '%';
+      eEl.className = 'stat-val ' + (ePct <= 20 ? 'danger' : (ePct <= 45 ? 'warn' : 'good'));
+      const fill = document.getElementById('batFill');
+      fill.style.width = ePct + '%';
+      fill.style.background = ePct <= 20 ? '#e11d48' : (ePct <= 45 ? '#d97706' : '#0f766e');
+      document.getElementById('statHits').textContent = hits;
+      document.getElementById('statLoss').textContent = losses;
+    }
+
+    sheaves.forEach((sh) => {
+      document.getElementById('sh' + sh.id).addEventListener('click', () => toggleSheave(sh.id));
+    });
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      energy = 100; hits = 0; losses = 0; ions = [];
+      sheaves.forEach((s) => { s.active = false; });
+      syncUI();
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === '1') toggleSheave(0);
+      if (e.key === '2') toggleSheave(1);
+      if (e.key === '3') toggleSheave(2);
+    });
+
+    function spawnIon() {
+      ions.push({
+        u: 0,
+        d: (Math.random() - 0.5) * 20,
+        vd: (Math.random() - 0.5) * 32,
+        trail: []
+      });
+    }
+
+    function update(dt) {
+      const activeCount = sheaves.filter((s) => s.active).length;
+      if (activeCount > 0) {
+        energy = Math.max(0, energy - activeCount * 9.5 * dt);
+        if (energy <= 0) sheaves.forEach((s) => { s.active = false; });
+      } else {
+        // Gentle solar/regenerative trickle when idle
+        energy = Math.min(100, energy + 4.5 * dt);
+      }
+
+      emitTimer += dt;
+      if (emitTimer >= 0.65) {
+        emitTimer = 0;
+        spawnIon();
+      }
+
+      const duDt = 128 / Math.max(400, tubeX(1) - tubeX(0));
+      for (let i = ions.length - 1; i >= 0; i--) {
+        const ion = ions[i];
+        ion.u += duDt * dt;
+
+        let acc = Math.sin(ion.u * Math.PI * 1.9 - 0.35) * 26;
+        for (const sh of sheaves) {
+          if (!sh.active) continue;
+          const dist = Math.abs(ion.u - sh.u);
+          if (dist < 0.095) {
+            const bell = Math.cos((dist / 0.095) * Math.PI * 0.5);
+            acc += -16 * bell * ion.d;
+          }
+        }
+
+        ion.vd += acc * dt;
+        ion.vd *= Math.pow(0.85, dt);
+        ion.d += ion.vd * dt;
+
+        const cx = tubeX(ion.u), cy = tubeY(ion.u), ang = tubeSlope(ion.u);
+        const px = cx - Math.sin(ang) * ion.d;
+        const py = cy + Math.cos(ang) * ion.d;
+        ion.trail.push({ x: px, y: py });
+        if (ion.trail.length > 12) ion.trail.shift();
+
+        if (Math.abs(ion.d) >= HALF_W - 3) {
+          losses++;
+          ions.splice(i, 1);
+          continue;
+        }
+        if (ion.u >= 1) {
+          hits++;
+          ions.splice(i, 1);
+        }
+      }
+      syncUI();
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+
+      // Mountains
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      ctx.lineTo(0, H * 0.67);
+      ctx.lineTo(W * 0.24, H * 0.45);
+      ctx.lineTo(W * 0.52, H * 0.62);
+      ctx.lineTo(W * 0.80, H * 0.37);
+      ctx.lineTo(W, H * 0.57);
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.fillStyle = '#c1d6e5';
+      ctx.fill();
+
+      // Tramway cable
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      for (let i = 0; i <= 70; i++) {
+        const u = i / 70;
+        const x = tubeX(u), y = cableY(u);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // Beam tube
+      const segs = 100, top = [], bot = [];
+      for (let i = 0; i <= segs; i++) {
+        const u = i / segs;
+        const cx = tubeX(u), cy = tubeY(u), ang = tubeSlope(u);
+        const nx = -Math.sin(ang), ny = Math.cos(ang);
+        top.push({ x: cx - nx * HALF_W, y: cy - ny * HALF_W });
+        bot.push({ x: cx + nx * HALF_W, y: cy + ny * HALF_W });
+      }
+      ctx.beginPath();
+      ctx.moveTo(top[0].x, top[0].y);
+      for (let i = 1; i <= segs; i++) ctx.lineTo(top[i].x, top[i].y);
+      for (let i = segs; i >= 0; i--) ctx.lineTo(bot[i].x, bot[i].y);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(255,255,255,0.64)';
+      ctx.fill();
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(top[0].x, top[0].y);
+      for (let i = 1; i <= segs; i++) ctx.lineTo(top[i].x, top[i].y);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(bot[0].x, bot[0].y);
+      for (let i = 1; i <= segs; i++) ctx.lineTo(bot[i].x, bot[i].y);
+      ctx.stroke();
+
+      // Sheaves
+      for (const sh of sheaves) {
+        const x = tubeX(sh.u), cy = cableY(sh.u), ty = tubeY(sh.u);
+        const col = sh.active ? '#0284c7' : '#64748b';
+
+        ctx.strokeStyle = col;
+        ctx.lineWidth = sh.active ? 2.8 : 1.8;
+        ctx.beginPath();
+        ctx.moveTo(x, cy);
+        ctx.lineTo(x, ty - HALF_W);
+        ctx.stroke();
+
+        if (sh.active) {
+          ctx.fillStyle = 'rgba(2,132,199,0.22)';
+          ctx.beginPath();
+          ctx.ellipse(x, ty, 40, HALF_W + 18, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.fillStyle = sh.active ? col : '#fff';
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(x, cy, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.save();
+        ctx.translate(x, ty);
+        ctx.rotate(tubeSlope(sh.u));
+        ctx.fillStyle = sh.active ? col : '#fff';
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 2;
+        for (const sgn of [-1, 1]) {
+          ctx.beginPath();
+          ctx.roundRect(-13, sgn * (HALF_W + 2) + (sgn < 0 ? -11 : 0), 26, 11, 4);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Ions
+      for (const ion of ions) {
+        if (ion.trail.length > 1) {
+          ctx.beginPath();
+          ctx.moveTo(ion.trail[0].x, ion.trail[0].y);
+          for (let i = 1; i < ion.trail.length; i++) ctx.lineTo(ion.trail[i].x, ion.trail[i].y);
+          ctx.strokeStyle = 'rgba(2,132,199,0.45)';
+          ctx.lineWidth = 2.2;
+          ctx.stroke();
+        }
+        const h = ion.trail[ion.trail.length - 1];
+        if (!h) continue;
+        ctx.fillStyle = '#0284c7';
+        ctx.beginPath();
+        ctx.arc(h.x, h.y, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    canvas.addEventListener('click', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+      for (const sh of sheaves) {
+        if (Math.hypot(mx - tubeX(sh.u), my - tubeY(sh.u)) < 48) {
+          toggleSheave(sh.id);
+          return;
+        }
+      }
+    });
+
+    let last = performance.now();
+    function loop(now) {
+      const dt = Math.min((now - last) / 1000, 0.05);
+      last = now;
+      update(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    syncUI();
+    spawnIon();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
