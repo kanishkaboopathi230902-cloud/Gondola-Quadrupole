@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gondola-Quadrupole — Narrow Tube Sections</title>
+  <style>
+    :root {
+      --bg-top: #cfe4f5;
+      --bg-bot: #f0f6fa;
+      --ink: #162636;
+      --muted: #4d6379;
+      --panel: rgba(255, 255, 255, 0.92);
+      --border: rgba(22, 38, 54, 0.14);
+      --sky: #0284c7;
+      --amber: #d97706;
+      --teal: #0f766e;
+      --rose: #e11d48;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      color: var(--ink);
+      background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bot) 100%);
+      overflow: hidden;
+    }
+
+    canvas { display: block; width: 100vw; height: 100vh; cursor: pointer; }
+
+    .card {
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 6px 20px rgba(15, 35, 55, 0.08);
+    }
+
+    .topbar {
+      position: absolute;
+      top: 14px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .title-card {
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .title-card h1 { margin: 0; font-size: 15px; font-weight: 800; }
+    .title-card .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    .stats-card {
+      padding: 9px 14px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .stat { display: flex; flex-direction: column; align-items: flex-end; }
+    .stat-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 700; }
+    .stat-val { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .stat-val.good { color: var(--teal); }
+    .stat-val.warn { color: var(--amber); }
+
+    .dock {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 11px 15px;
+      flex-wrap: wrap;
+      max-width: calc(100vw - 28px);
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--ink);
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      transition: all 0.12s ease;
+    }
+    .btn:hover { background: #f1f5f9; }
+    .btn.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .btn.primary { background: var(--teal); border-color: var(--teal); color: #fff; }
+    .btn.pol-f { background: #e0f2fe; border-color: rgba(2,132,199,0.4); color: #0369a1; }
+    .btn.pol-d { background: #fef3c7; border-color: rgba(217,119,6,0.4); color: #b45309; }
+
+    .ctrl {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      border-left: 1px solid var(--border);
+      padding-left: 12px;
+    }
+    .ctrl label { color: var(--muted); font-weight: 700; white-space: nowrap; }
+    .ctrl input[type="range"] { width: 112px; accent-color: var(--teal); cursor: pointer; }
+    .mono { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 38px; text-align: right; }
+  </style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <div class="topbar">
+    <div class="card title-card">
+      <div>
+        <h1>Narrow Tube Sections</h1>
+        <div class="sub">Focus drifting ions tightly through the two restricted choke points</div>
+      </div>
+      <a href="index.html" class="btn">← Starter</a>
+    </div>
+
+    <div class="card stats-card">
+      <div class="stat">
+        <span class="stat-label">Clearance Rate</span>
+        <span id="statRate" class="stat-val warn">0%</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Cleared</span>
+        <span id="statHits" class="stat-val good">0</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Boundary Hits</span>
+        <span id="statLoss" class="stat-val">0</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card dock">
+    <div id="tabs" style="display:flex;gap:5px;"></div>
+    <div class="ctrl">
+      <label for="kRange">Focus k</label>
+      <input id="kRange" type="range" min="0" max="100" step="1" value="50" />
+      <span id="kVal" class="mono">0.50</span>
+    </div>
+    <div class="ctrl">
+      <button id="polBtn" class="btn pol-f">F · Focus</button>
+      <button id="autoBtn" class="btn">Auto-Focus</button>
+      <button id="resetBtn" class="btn primary">Reset</button>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('scene');
+    const ctx = canvas.getContext('2d');
+
+    let W = 1280, H = 720;
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth;
+      H = window.innerHeight;
+      canvas.width = Math.floor(W * dpr);
+      canvas.height = Math.floor(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    const tubeX = (u) => Math.max(85, W * 0.08) + u * (W - Math.max(170, W * 0.16));
+    const tubeY = (u) => H * 0.54 + Math.sin(u * Math.PI * 1.9 - 0.35) * Math.min(H * 0.12, 85);
+    const tubeSlope = (u) => {
+      const e = 0.002;
+      return Math.atan2(tubeY(u + e) - tubeY(u - e), tubeX(u + e) - tubeX(u - e));
+    };
+    const cableY = (u) => H * 0.21 + Math.sin(u * Math.PI) * 48;
+
+    // Narrow choke sections around u=0.36 and u=0.70
+    function tubeHalfWidth(u) {
+      const wide = 38;
+      const choke1 = Math.exp(-Math.pow((u - 0.36) / 0.085, 2)) * 22;
+      const choke2 = Math.exp(-Math.pow((u - 0.70) / 0.085, 2)) * 22;
+      return Math.max(14, wide - choke1 - choke2);
+    }
+
+    const sheaves = [
+      { id: 0, name: 'Entry Q1',  u: 0.20, strength: 45, polarity: 1 },
+      { id: 1, name: 'Bridge Q2', u: 0.53, strength: 45, polarity: 1 },
+      { id: 2, name: 'Exit Q3',   u: 0.86, strength: 40, polarity: 1 },
+    ];
+    let selectedId = 0;
+
+    let ions = [];
+    let sparks = [];
+    let emitTimer = 0;
+    let hits = 0, losses = 0;
+    const recent = [];
+
+    function record(ok) {
+      if (ok) hits++; else losses++;
+      recent.push(ok ? 1 : 0);
+      if (recent.length > 20) recent.shift();
+      const rate = recent.length ? Math.round((recent.reduce((a, b) => a + b, 0) / recent.length) * 100) : 0;
+      const el = document.getElementById('statRate');
+      el.textContent = rate + '%';
+      el.className = 'stat-val ' + (rate >= 75 ? 'good' : 'warn');
+      document.getElementById('statHits').textContent = hits;
+      document.getElementById('statLoss').textContent = losses;
+    }
+
+    function spawnSparks(x, y, color) {
+      for (let i = 0; i < 6; i++) {
+        const a = Math.random() * Math.PI * 2, s = 25 + Math.random() * 55;
+        sparks.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.4, maxLife: 0.4, color });
+      }
+    }
+
+    function spawnIon() {
+      ions.push({ u: 0, d: (Math.random() - 0.5) * 26, vd: (Math.random() - 0.5) * 28, trail: [] });
+    }
+
+    function update(dt) {
+      emitTimer += dt;
+      if (emitTimer >= 0.27) { emitTimer = 0; spawnIon(); }
+
+      const duDt = 128 / Math.max(400, tubeX(1) - tubeX(0));
+      for (let i = ions.length - 1; i >= 0; i--) {
+        const ion = ions[i];
+        ion.u += duDt * dt;
+
+        let acc = 0;
+        for (const sh of sheaves) {
+          const dist = Math.abs(ion.u - sh.u);
+          if (dist < 0.095 && sh.strength > 0) {
+            const bell = Math.cos((dist / 0.095) * Math.PI * 0.5);
+            const k = (sh.strength / 100) * 19 * bell;
+            acc += (sh.polarity > 0 ? -k : k * 0.4) * ion.d;
+          }
+        }
+
+        ion.vd += acc * dt;
+        ion.vd *= Math.pow(0.84, dt);
+        ion.d += ion.vd * dt;
+
+        const cx = tubeX(ion.u), cy = tubeY(ion.u), ang = tubeSlope(ion.u);
+        const px = cx - Math.sin(ang) * ion.d;
+        const py = cy + Math.cos(ang) * ion.d;
+        ion.trail.push({ x: px, y: py });
+        if (ion.trail.length > 12) ion.trail.shift();
+
+        const hw = tubeHalfWidth(ion.u);
+        if (Math.abs(ion.d) >= hw - 3) {
+          spawnSparks(px, py, '#e11d48');
+          record(false);
+          ions.splice(i, 1);
+          continue;
+        }
+        if (ion.u >= 1) {
+          spawnSparks(px, py, '#0f766e');
+          record(true);
+          ions.splice(i, 1);
+        }
+      }
+
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const s = sparks[i];
+        s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
+        if (s.life <= 0) sparks.splice(i, 1);
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+
+      // Mountains
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      ctx.lineTo(0, H * 0.67);
+      ctx.lineTo(W * 0.24, H * 0.45);
+      ctx.lineTo(W * 0.52, H * 0.62);
+      ctx.lineTo(W * 0.80, H * 0.37);
+      ctx.lineTo(W, H * 0.57);
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.fillStyle = '#c1d6e5';
+      ctx.fill();
+
+      // Tramway cable
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      for (let i = 0; i <= 70; i++) {
+        const u = i / 70;
+        const x = tubeX(u), y = cableY(u);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // Tapered tube with narrow choke sections
+      const segs = 120, top = [], bot = [];
+      for (let i = 0; i <= segs; i++) {
+        const u = i / segs;
+        const hw = tubeHalfWidth(u);
+        const cx = tubeX(u), cy = tubeY(u), ang = tubeSlope(u);
+        const nx = -Math.sin(ang), ny = Math.cos(ang);
+        top.push({ x: cx - nx * hw, y: cy - ny * hw });
+        bot.push({ x: cx + nx * hw, y: cy + ny * hw });
+      }
+      ctx.beginPath();
+      ctx.moveTo(top[0].x, top[0].y);
+      for (let i = 1; i <= segs; i++) ctx.lineTo(top[i].x, top[i].y);
+      for (let i = segs; i >= 0; i--) ctx.lineTo(bot[i].x, bot[i].y);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(255,255,255,0.68)';
+      ctx.fill();
+
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(top[0].x, top[0].y);
+      for (let i = 1; i <= segs; i++) ctx.lineTo(top[i].x, top[i].y);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(bot[0].x, bot[0].y);
+      for (let i = 1; i <= segs; i++) ctx.lineTo(bot[i].x, bot[i].y);
+      ctx.stroke();
+
+      // Choke markers
+      for (const u of [0.36, 0.70]) {
+        const x = tubeX(u), y = tubeY(u);
+        ctx.fillStyle = '#d97706';
+        ctx.font = '700 10px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('NARROW', x, y + 32);
+      }
+
+      // Sheaves
+      for (const sh of sheaves) {
+        const x = tubeX(sh.u), cy = cableY(sh.u), ty = tubeY(sh.u), hw = tubeHalfWidth(sh.u);
+        const isSel = sh.id === selectedId;
+        const col = sh.polarity > 0 ? '#0284c7' : '#d97706';
+
+        ctx.strokeStyle = isSel ? col : '#475569';
+        ctx.lineWidth = isSel ? 2.8 : 1.8;
+        ctx.beginPath();
+        ctx.moveTo(x, cy);
+        ctx.lineTo(x, ty - hw);
+        ctx.stroke();
+
+        ctx.fillStyle = isSel ? col : '#fff';
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(x, cy, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.save();
+        ctx.translate(x, ty);
+        ctx.rotate(tubeSlope(sh.u));
+        ctx.fillStyle = isSel ? col : '#fff';
+        ctx.strokeStyle = isSel ? col : '#334155';
+        ctx.lineWidth = 2;
+        for (const sgn of [-1, 1]) {
+          ctx.beginPath();
+          ctx.roundRect(-13, sgn * (hw + 2) + (sgn < 0 ? -11 : 0), 26, 11, 4);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Ions & sparks
+      for (const ion of ions) {
+        if (ion.trail.length > 1) {
+          ctx.beginPath();
+          ctx.moveTo(ion.trail[0].x, ion.trail[0].y);
+          for (let i = 1; i < ion.trail.length; i++) ctx.lineTo(ion.trail[i].x, ion.trail[i].y);
+          ctx.strokeStyle = 'rgba(2,132,199,0.45)';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+        const h = ion.trail[ion.trail.length - 1];
+        if (!h) continue;
+        ctx.fillStyle = '#0284c7';
+        ctx.beginPath();
+        ctx.arc(h.x, h.y, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      for (const s of sparks) {
+        ctx.globalAlpha = Math.max(0, s.life / s.maxLife);
+        ctx.fillStyle = s.color;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function syncUI() {
+      const tabs = document.getElementById('tabs');
+      tabs.innerHTML = '';
+      for (const sh of sheaves) {
+        const b = document.createElement('button');
+        b.className = 'btn' + (sh.id === selectedId ? ' active' : '');
+        b.textContent = sh.name;
+        b.onclick = () => { selectedId = sh.id; syncUI(); };
+        tabs.appendChild(b);
+      }
+      const cur = sheaves[selectedId];
+      document.getElementById('kRange').value = cur.strength;
+      document.getElementById('kVal').textContent = (cur.strength / 100).toFixed(2);
+      const polBtn = document.getElementById('polBtn');
+      polBtn.textContent = cur.polarity > 0 ? 'F · Focus' : 'D · Defocus';
+      polBtn.className = 'btn ' + (cur.polarity > 0 ? 'pol-f' : 'pol-d');
+    }
+
+    document.getElementById('kRange').addEventListener('input', (e) => { sheaves[selectedId].strength = Number(e.target.value); syncUI(); });
+    document.getElementById('polBtn').addEventListener('click', () => { sheaves[selectedId].polarity *= -1; syncUI(); });
+    document.getElementById('autoBtn').addEventListener('click', () => {
+      sheaves[0].strength = 85; sheaves[0].polarity = 1;
+      sheaves[1].strength = 82; sheaves[1].polarity = 1;
+      sheaves[2].strength = 70; sheaves[2].polarity = 1;
+      syncUI();
+    });
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      sheaves[0].strength = 45; sheaves[1].strength = 45; sheaves[2].strength = 40;
+      sheaves.forEach((s) => { s.polarity = 1; });
+      ions = []; sparks = []; hits = 0; losses = 0; recent.length = 0;
+      document.getElementById('statRate').textContent = '0%';
+      document.getElementById('statHits').textContent = '0';
+      document.getElementById('statLoss').textContent = '0';
+      syncUI();
+    });
+
+    canvas.addEventListener('click', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+      for (const sh of sheaves) {
+        if (Math.hypot(mx - tubeX(sh.u), my - tubeY(sh.u)) < 48) {
+          selectedId = sh.id; syncUI(); return;
+        }
+      }
+    });
+
+    let last = performance.now();
+    function loop(now) {
+      const dt = Math.min((now - last) / 1000, 0.05);
+      last = now;
+      update(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    syncUI();
+    spawnIon();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
