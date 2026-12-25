@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gondola-Quadrupole — Multi-Stage Ion Routing</title>
+  <style>
+    :root {
+      --bg-top: #cfe4f5; --bg-bot: #f0f6fa;
+      --ink: #162636; --muted: #4d6379;
+      --panel: rgba(255,255,255,0.92); --border: rgba(22,38,54,0.14);
+      --sky: #0284c7; --amber: #d97706; --teal: #0f766e; --violet: #6d28d9;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; color: var(--ink); background: linear-gradient(180deg, var(--bg-top), var(--bg-bot)); overflow: hidden; }
+    canvas { display: block; width: 100vw; height: 100vh; cursor: pointer; }
+    .card { background: var(--panel); backdrop-filter: blur(10px); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 6px 20px rgba(15,35,55,0.08); }
+    .topbar { position: absolute; top: 14px; left: 16px; right: 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .title-card { padding: 10px 14px; display: flex; align-items: center; gap: 12px; }
+    .title-card h1 { margin: 0; font-size: 15px; font-weight: 800; }
+    .title-card .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .stats-card { padding: 9px 14px; display: flex; align-items: center; gap: 16px; }
+    .stat { display: flex; flex-direction: column; align-items: flex-end; }
+    .stat-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 700; }
+    .stat-val { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .dock { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 11px 15px; flex-wrap: wrap; }
+    .btn { border: 1px solid var(--border); background: #fff; color: var(--ink); border-radius: 8px; padding: 6px 11px; font-size: 12px; font-weight: 700; cursor: pointer; text-decoration: none; }
+    .btn.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .btn.primary { background: var(--teal); border-color: var(--teal); color: #fff; }
+    .btn.pol-f { background: #e0f2fe; border-color: rgba(2,132,199,0.4); color: #0369a1; }
+    .btn.pol-d { background: #fef3c7; border-color: rgba(217,119,6,0.4); color: #b45309; }
+    .ctrl { display: flex; align-items: center; gap: 8px; font-size: 12px; border-left: 1px solid var(--border); padding-left: 12px; }
+    .ctrl input[type="range"] { width: 108px; accent-color: var(--teal); cursor: pointer; }
+    .mono { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 36px; text-align: right; }
+  </style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <div class="topbar">
+    <div class="card title-card">
+      <div>
+        <h1>Multi-Stage Ion Routing</h1>
+        <div class="sub">Guide drifting ions through CP1 &amp; CP2 intermediate checkpoints to the final target</div>
+      </div>
+      <a href="index.html" class="btn">← Starter</a>
+    </div>
+    <div class="card stats-card">
+      <div class="stat"><span class="stat-label">CP1 Cleared</span><span id="statCP1" class="stat-val" style="color:#0284c7;">0</span></div>
+      <div class="stat"><span class="stat-label">CP2 Cleared</span><span id="statCP2" class="stat-val" style="color:#6d28d9;">0</span></div>
+      <div class="stat"><span class="stat-label">Final Target</span><span id="statGoal" class="stat-val" style="color:#0f766e;">0</span></div>
+    </div>
+  </div>
+
+  <div class="card dock">
+    <div id="tabs" style="display:flex;gap:5px;"></div>
+    <div class="ctrl"><input id="kRange" type="range" min="0" max="100" step="1" value="60" /><span id="kVal" class="mono">0.60</span></div>
+    <div class="ctrl">
+      <button id="polBtn" class="btn pol-f">F · Focus</button>
+      <button id="resetBtn" class="btn primary">Reset</button>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('scene');
+    const ctx = canvas.getContext('2d');
+    let W = 1280, H = 720;
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth; H = window.innerHeight;
+      canvas.width = Math.floor(W * dpr); canvas.height = Math.floor(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize); resize();
+
+    const HALF_W = 34;
+    const CHECKPOINTS = [{ u: 0.34, name: 'CP1', col: '#0284c7', hw: 18 }, { u: 0.67, name: 'CP2', col: '#6d28d9', hw: 16 }];
+    const tubeX = (u) => Math.max(85, W * 0.08) + u * (W - Math.max(170, W * 0.16));
+    const tubeY = (u) => H * 0.54 + Math.sin(u * Math.PI * 2.4 - 0.3) * Math.min(H * 0.13, 94);
+    const tubeSlope = (u) => { const e = 0.002; return Math.atan2(tubeY(u + e) - tubeY(u - e), tubeX(u + e) - tubeX(u - e)); };
+    const cableY = (u) => H * 0.20 + Math.sin(u * Math.PI) * 46;
+
+    const sheaves = [
+      { id: 0, name: 'Stage 1', u: 0.19, strength: 60, polarity: 1 },
+      { id: 1, name: 'Stage 2', u: 0.51, strength: 62, polarity: 1 },
+      { id: 2, name: 'Stage 3', u: 0.83, strength: 58, polarity: 1 },
+    ];
+    let selectedId = 0, ions = [], emitTimer = 0, cp1 = 0, cp2 = 0, goal = 0;
+
+    function update(dt) {
+      emitTimer += dt;
+      if (emitTimer >= 0.3) {
+        emitTimer = 0;
+        ions.push({ u: 0, d: (Math.random() - 0.5) * 22, vd: (Math.random() - 0.5) * 26, c1: false, c2: false, trail: [] });
+      }
+      const duDt = 130 / Math.max(400, tubeX(1) - tubeX(0));
+      for (let i = ions.length - 1; i >= 0; i--) {
+        const ion = ions[i]; ion.u += duDt * dt;
+        let acc = Math.sin(ion.u * Math.PI * 2.4 - 0.3) * 24;
+        for (const sh of sheaves) {
+          const dist = Math.abs(ion.u - sh.u);
+          if (dist < 0.095 && sh.strength > 0) {
+            const k = (sh.strength / 100) * 18 * Math.cos((dist / 0.095) * Math.PI * 0.5);
+            acc += (sh.polarity > 0 ? -k : k * 0.4) * ion.d;
+          }
+        }
+        ion.vd += acc * dt; ion.vd *= Math.pow(0.85, dt); ion.d += ion.vd * dt;
+        if (!ion.c1 && ion.u >= CHECKPOINTS[0].u) {
+          if (Math.abs(ion.d) <= CHECKPOINTS[0].hw) { ion.c1 = true; cp1++; } else { ions.splice(i, 1); continue; }
+        }
+        if (!ion.c2 && ion.u >= CHECKPOINTS[1].u) {
+          if (Math.abs(ion.d) <= CHECKPOINTS[1].hw) { ion.c2 = true; cp2++; } else { ions.splice(i, 1); continue; }
+        }
+        const cx = tubeX(ion.u), cy = tubeY(ion.u), ang = tubeSlope(ion.u);
+        ion.trail.push({ x: cx - Math.sin(ang) * ion.d, y: cy + Math.cos(ang) * ion.d });
+        if (ion.trail.length > 10) ion.trail.shift();
+        if (Math.abs(ion.d) >= HALF_W - 3) { ions.splice(i, 1); continue; }
+        if (ion.u >= 1) { goal++; ions.splice(i, 1); }
+      }
+      document.getElementById('statCP1').textContent = cp1;
+      document.getElementById('statCP2').textContent = cp2;
+      document.getElementById('statGoal').textContent = goal;
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+      ctx.beginPath(); ctx.moveTo(0, H); ctx.lineTo(0, H * 0.67); ctx.lineTo(W * 0.25, H * 0.44); ctx.lineTo(W * 0.52, H * 0.62); ctx.lineTo(W * 0.80, H * 0.37); ctx.lineTo(W, H * 0.57); ctx.lineTo(W, H); ctx.closePath(); ctx.fillStyle = '#c1d6e5'; ctx.fill();
+      ctx.strokeStyle = '#334155'; ctx.lineWidth = 2.6; ctx.beginPath();
+      for (let i = 0; i <= 70; i++) { const u = i / 70; if (i === 0) ctx.moveTo(tubeX(u), cableY(u)); else ctx.lineTo(tubeX(u), cableY(u)); } ctx.stroke();
+
+      const segs = 100, top = [], bot = [];
+      for (let i = 0; i <= segs; i++) {
+        const u = i / segs, cx = tubeX(u), cy = tubeY(u), ang = tubeSlope(u), nx = -Math.sin(ang), ny = Math.cos(ang);
+        top.push({ x: cx - nx * HALF_W, y: cy - ny * HALF_W }); bot.push({ x: cx + nx * HALF_W, y: cy + ny * HALF_W });
+      }
+      ctx.beginPath(); ctx.moveTo(top[0].x, top[0].y); for (let i = 1; i <= segs; i++) ctx.lineTo(top[i].x, top[i].y); for (let i = segs; i >= 0; i--) ctx.lineTo(bot[i].x, bot[i].y); ctx.closePath(); ctx.fillStyle = 'rgba(255,255,255,0.65)'; ctx.fill();
+      ctx.strokeStyle = '#334155'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(top[0].x, top[0].y); for (let i = 1; i <= segs; i++) ctx.lineTo(top[i].x, top[i].y); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(bot[0].x, bot[0].y); for (let i = 1; i <= segs; i++) ctx.lineTo(bot[i].x, bot[i].y); ctx.stroke();
+
+      // Checkpoints
+      for (const cp of CHECKPOINTS) {
+        const x = tubeX(cp.u), y = tubeY(cp.u);
+        ctx.strokeStyle = cp.col; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(x, y - cp.hw); ctx.lineTo(x, y + cp.hw); ctx.stroke();
+        ctx.fillStyle = cp.col; ctx.font = '800 11px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(cp.name, x, y - HALF_W - 10);
+      }
+
+      for (const sh of sheaves) {
+        const x = tubeX(sh.u), cy = cableY(sh.u), ty = tubeY(sh.u), isSel = sh.id === selectedId, col = sh.polarity > 0 ? '#0284c7' : '#d97706';
+        ctx.strokeStyle = isSel ? col : '#475569'; ctx.lineWidth = isSel ? 2.8 : 1.8;
+        ctx.beginPath(); ctx.moveTo(x, cy); ctx.lineTo(x, ty - HALF_W); ctx.stroke();
+        ctx.fillStyle = isSel ? col : '#fff'; ctx.strokeStyle = col; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(x, cy, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+
+      for (const ion of ions) {
+        const col = ion.c2 ? '#0f766e' : (ion.c1 ? '#6d28d9' : '#0284c7');
+        if (ion.trail.length > 1) { ctx.beginPath(); ctx.moveTo(ion.trail[0].x, ion.trail[0].y); for (let i = 1; i < ion.trail.length; i++) ctx.lineTo(ion.trail[i].x, ion.trail[i].y); ctx.strokeStyle = col + '55'; ctx.lineWidth = 2; ctx.stroke(); }
+        const h = ion.trail[ion.trail.length - 1]; if (!h) continue;
+        ctx.fillStyle = col; ctx.beginPath(); ctx.arc(h.x, h.y, 4, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    function syncUI() {
+      const tabs = document.getElementById('tabs'); tabs.innerHTML = '';
+      for (const sh of sheaves) {
+        const b = document.createElement('button');
+        b.className = 'btn' + (sh.id === selectedId ? ' active' : '');
+        b.textContent = sh.name; b.onclick = () => { selectedId = sh.id; syncUI(); };
+        tabs.appendChild(b);
+      }
+      const cur = sheaves[selectedId];
+      document.getElementById('kRange').value = cur.strength;
+      document.getElementById('kVal').textContent = (cur.strength / 100).toFixed(2);
+      const polBtn = document.getElementById('polBtn');
+      polBtn.textContent = cur.polarity > 0 ? 'F · Focus' : 'D · Defocus';
+      polBtn.className = 'btn ' + (cur.polarity > 0 ? 'pol-f' : 'pol-d');
+    }
+
+    document.getElementById('kRange').addEventListener('input', (e) => { sheaves[selectedId].strength = Number(e.target.value); syncUI(); });
+    document.getElementById('polBtn').addEventListener('click', () => { sheaves[selectedId].polarity *= -1; syncUI(); });
+    document.getElementById('resetBtn').addEventListener('click', () => { ions = []; cp1 = 0; cp2 = 0; goal = 0; syncUI(); });
+    let last = performance.now();
+    function loop(now) { const dt = Math.min((now - last) / 1000, 0.05); last = now; update(dt); draw(); requestAnimationFrame(loop); }
+    syncUI(); requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
