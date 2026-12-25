@@ -196,7 +196,7 @@
     let windAmp = 0.80; // 0..1
 
     function windSpeed() {
-      return (Math.sin(time * 1.15) * 0.65 + Math.sin(time * 2.8) * 0.35) * windAmp * 14.0;
+      return (Math.sin(time * 1.65) * 0.65 + Math.sin(time * 3.8) * 0.35) * windAmp * 18.5;
     }
 
     const GRAV = [
@@ -281,7 +281,7 @@
       document.getElementById('statWind').textContent = `${ws >= 0 ? '→ ' : '← '}${Math.abs(ws).toFixed(1)} m/s`;
 
       for (const s of streaks) {
-        s.x += (ws * 38 + (ws >= 0 ? 18 : -18)) * dt;
+        s.x += (ws * 52 + (ws >= 0 ? 24 : -24)) * dt;
         if (s.x > W + 80) s.x = -80;
         if (s.x < -80) s.x = W + 80;
       }
