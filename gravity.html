@@ -138,7 +138,7 @@
     <div class="card title-card">
       <div>
         <h1>Gravity Direction Changes</h1>
-        <div class="sub">Adapt sheave position (←/→) and quadrupole field as gravity rotates every 8s</div>
+        <div class="sub">Gravity shifts 90° clockwise after every 5th player action — anticipate the next direction</div>
       </div>
       <a href="index.html" class="btn">← Starter</a>
     </div>
@@ -199,7 +199,7 @@
       { name: 'Right', rot: 270, gx: 1,  gy: 0  },
     ];
     let gravIdx = 0;
-    let gravTimer = 8.0;
+    let actionCount = 0;
 
     let sheaveU = 0.48;
     let strength = 65;
@@ -227,16 +227,26 @@
     };
     const cableY = (u) => H * 0.21 + Math.sin(u * Math.PI) * 48;
 
+    function registerAction() {
+      actionCount++;
+      if (actionCount >= 5) {
+        actionCount = 0;
+        gravIdx = (gravIdx + 1) % 4;
+      }
+      syncUI();
+    }
+
     function shiftGravity() {
       gravIdx = (gravIdx + 1) % 4;
-      gravTimer = 8.0;
+      actionCount = 0;
       syncUI();
     }
 
     function syncUI() {
       const g = GRAV[gravIdx];
+      const nextG = GRAV[(gravIdx + 1) % 4];
       document.getElementById('gravArrow').style.transform = `rotate(${g.rot}deg)`;
-      document.getElementById('gravText').textContent = `${g.name} · ${gravTimer.toFixed(1)}s`;
+      document.getElementById('gravText').textContent = `${g.name} · ${actionCount}/5 (Next: ${nextG.name})`;
       const polBtn = document.getElementById('polBtn');
       polBtn.textContent = polarity > 0 ? 'F · Focus' : 'D · Defocus';
       polBtn.className = 'btn ' + (polarity > 0 ? 'pol-f' : 'pol-d');
@@ -244,12 +254,12 @@
       document.getElementById('statLoss').textContent = losses;
     }
 
-    document.getElementById('posRange').addEventListener('input', (e) => { sheaveU = Number(e.target.value) / 100; });
-    document.getElementById('kRange').addEventListener('input', (e) => { strength = Number(e.target.value); });
-    document.getElementById('polBtn').addEventListener('click', () => { polarity *= -1; syncUI(); });
+    document.getElementById('posRange').addEventListener('change', (e) => { sheaveU = Number(e.target.value) / 100; registerAction(); });
+    document.getElementById('kRange').addEventListener('change', (e) => { strength = Number(e.target.value); registerAction(); });
+    document.getElementById('polBtn').addEventListener('click', () => { polarity *= -1; registerAction(); });
     document.getElementById('shiftBtn').addEventListener('click', shiftGravity);
     document.getElementById('resetBtn').addEventListener('click', () => {
-      gravIdx = 0; gravTimer = 8.0; sheaveU = 0.48; strength = 65; polarity = 1;
+      gravIdx = 0; actionCount = 0; sheaveU = 0.48; strength = 65; polarity = 1;
       ions = []; hits = 0; losses = 0;
       document.getElementById('kRange').value = 65;
       syncUI();
@@ -263,9 +273,6 @@
       if (keys.left) sheaveU = Math.max(0.15, sheaveU - 0.4 * dt);
       if (keys.right) sheaveU = Math.min(0.85, sheaveU + 0.4 * dt);
       document.getElementById('posRange').value = (sheaveU * 100).toFixed(1);
-
-      gravTimer -= dt;
-      if (gravTimer <= 0) shiftGravity();
 
       emitTimer += dt;
       if (emitTimer >= 0.34) { emitTimer = 0; spawnIon(); }
