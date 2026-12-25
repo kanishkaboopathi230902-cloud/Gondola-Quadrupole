@@ -122,13 +122,17 @@
   <div class="topbar">
     <div class="card title-card">
       <div>
-        <h1>Crosswind &amp; Cable Sway — High Gusts</h1>
-        <div class="sub">Stronger alpine gusts sway the haul cable sharply — react quickly to hold ion focus</div>
+        <h1>Crosswind + Gravity Shift</h1>
+        <div class="sub">Dynamic cable sway + 90° CW gravity shifts after every 5th action</div>
       </div>
       <a href="index.html" class="btn">← Starter</a>
     </div>
 
     <div class="card stats-card">
+      <div class="stat">
+        <span class="stat-label">Gravity (5-Act)</span>
+        <span id="statGrav" class="stat-val" style="color:#162636;">↓ 0/5</span>
+      </div>
       <div class="stat">
         <span class="stat-label">Sway Pattern</span>
         <span id="statPattern" class="stat-val" style="color:#6d28d9;">Uniform</span>
@@ -193,6 +197,23 @@
 
     function windSpeed() {
       return (Math.sin(time * 1.15) * 0.65 + Math.sin(time * 2.8) * 0.35) * windAmp * 14.0;
+    }
+
+    const GRAV = [
+      { sym: '↓', gx: 0,  gy: 1  },
+      { sym: '←', gx: -1, gy: 0  },
+      { sym: '↑', gx: 0,  gy: -1 },
+      { sym: '→', gx: 1,  gy: 0  },
+    ];
+    let gravIdx = 0;
+    let actionCount = 0;
+    function registerAction() {
+      actionCount++;
+      if (actionCount >= 5) {
+        actionCount = 0;
+        gravIdx = (gravIdx + 1) % 4;
+      }
+      document.getElementById('statGrav').textContent = `${GRAV[gravIdx].sym} ${actionCount}/5`;
     }
 
     const PATTERNS = ['Uniform', 'Counter-Wave', 'Harmonic Whip'];
@@ -271,13 +292,14 @@
         spawnIon();
       }
 
-      const duDt = 128 / Math.max(400, tubeX(1) - tubeX(0));
+      const g = GRAV[gravIdx];
+      const duDt = (128 + g.gx * 30) / Math.max(400, tubeX(1) - tubeX(0));
       for (let i = ions.length - 1; i >= 0; i--) {
         const ion = ions[i];
         ion.u += duDt * dt;
 
-        // Stronger crosswind gusts nudge ions transversely as the cable sways
-        let acc = ws * 6.2;
+        // Stronger crosswind gusts + shifting gravity nudge ions transversely
+        let acc = ws * 6.2 + g.gy * 28;
 
         for (const sh of sheaves) {
           const swayOffset = cableSway(sh.u) * 0.45;
@@ -452,12 +474,18 @@
       polBtn.className = 'btn ' + (cur.polarity > 0 ? 'pol-f' : 'pol-d');
     }
 
+    document.getElementById('kRange').addEventListener('change', (e) => {
+      sheaves[selectedId].strength = Number(e.target.value);
+      registerAction();
+      syncUI();
+    });
     document.getElementById('kRange').addEventListener('input', (e) => {
       sheaves[selectedId].strength = Number(e.target.value);
-      syncUI();
+      document.getElementById('kVal').textContent = (sheaves[selectedId].strength / 100).toFixed(2);
     });
     document.getElementById('polBtn').addEventListener('click', () => {
       sheaves[selectedId].polarity *= -1;
+      registerAction();
       syncUI();
     });
     document.getElementById('windRange').addEventListener('input', (e) => {
@@ -467,7 +495,8 @@
       sheaves[0].strength = 58; sheaves[0].polarity = 1;
       sheaves[1].strength = 62; sheaves[1].polarity = 1;
       sheaves[2].strength = 58; sheaves[2].polarity = 1;
-      windAmp = 0.80;
+      windAmp = 0.80; gravIdx = 0; actionCount = 0;
+      document.getElementById('statGrav').textContent = '↓ 0/5';
       document.getElementById('windRange').value = 80;
       ions = []; hits = 0; losses = 0; recent.length = 0;
       document.getElementById('statAcc').textContent = '0%';
