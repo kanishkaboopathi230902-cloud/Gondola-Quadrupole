@@ -89,6 +89,8 @@
     </div>
 
     <div class="card stats-card">
+      <div class="stat"><span class="stat-label">Time</span><span id="statTime" class="stat-val" style="color:#0f766e;">50.0s</span></div>
+      <div class="stat"><span class="stat-label">Energy</span><span id="statEnergy" class="stat-val" style="color:#0f766e;">100%</span></div>
       <div class="stat"><span class="stat-label">Gravity</span><span id="statGrav" class="stat-val">↓ 0/5</span></div>
       <div class="stat"><span class="stat-label">Sway Pattern</span><span id="statPat" class="stat-val" style="color:#6d28d9;">Uniform</span></div>
       <div class="stat"><span class="stat-label">Clearance</span><span id="statRate" class="stat-val" style="color:#0f766e;">0%</span></div>
@@ -162,6 +164,7 @@
       { id: 2, name: 'Q3', u: 0.85, strength: 60, polarity: 1 },
     ];
     let selectedId = 0, ions = [], emitTimer = 0, hits = 0, losses = 0;
+    let timeLeft = 50.0, energy = 100, ended = false;
     const recent = [];
 
     function record(ok) {
@@ -173,6 +176,14 @@
     }
 
     function update(dt) {
+      if (ended) return;
+      timeLeft = Math.max(0, timeLeft - dt);
+      if (timeLeft <= 0) ended = true;
+      const load = sheaves.reduce((s, x) => s + x.strength / 100, 0);
+      energy = Math.max(0, Math.min(100, energy + (load > 1.7 ? -(load - 1.4) * 5.2 : (1.7 - load) * 4.0) * dt));
+      if (energy <= 0) sheaves.forEach((x) => { x.strength = Math.min(x.strength, 18); });
+      document.getElementById('statTime').textContent = timeLeft.toFixed(1) + 's';
+      document.getElementById('statEnergy').textContent = Math.round(energy) + '%';
       time += dt;
       patternIdx = Math.floor(time / 9) % PATTERNS.length;
       document.getElementById('statPat').textContent = PATTERNS[patternIdx];
@@ -278,7 +289,9 @@
     document.getElementById('kRange').addEventListener('input', (e) => { sheaves[selectedId].strength = Number(e.target.value); document.getElementById('kVal').textContent = (sheaves[selectedId].strength / 100).toFixed(2); });
     document.getElementById('polBtn').addEventListener('click', () => { sheaves[selectedId].polarity *= -1; registerAction(); syncUI(); });
     document.getElementById('resetBtn').addEventListener('click', () => {
-      gravIdx = 0; actionCount = 0; hits = 0; losses = 0; ions = []; recent.length = 0;
+      gravIdx = 0; actionCount = 0; timeLeft = 50.0; energy = 100; ended = false; hits = 0; losses = 0; ions = []; recent.length = 0;
+      document.getElementById('statTime').textContent = '50.0s';
+      document.getElementById('statEnergy').textContent = '100%';
       document.getElementById('statGrav').textContent = '↓ 0/5';
       document.getElementById('statRate').textContent = '0%';
       document.getElementById('statHL').textContent = '0 / 0';
