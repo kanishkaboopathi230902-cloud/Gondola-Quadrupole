@@ -42,6 +42,37 @@
   // Quadrupole polarity: 1 = N/S, -1 = S/N
   let polarity = 1;
   let poleAngle = 0;
+  const poleActive = [true, true, true, true];
+  const POLE_RADIUS = 46;
+
+  function getPoleSleeveCenter() {
+    return {
+      x: gondola.x,
+      y: gondola.y - gondola.height / 2 - 22,
+    };
+  }
+
+  function getPolePositions() {
+    const sleeve = getPoleSleeveCenter();
+    const positions = [];
+    for (let i = 0; i < 4; i++) {
+      const a = poleAngle + (i * Math.PI) / 2;
+      positions.push({
+        index: i,
+        angle: a,
+        x: sleeve.x + Math.cos(a) * POLE_RADIUS,
+        y: sleeve.y + Math.sin(a) * POLE_RADIUS,
+      });
+    }
+    return positions;
+  }
+
+  function togglePole(index) {
+    if (index < 0 || index > 3) return;
+    poleActive[index] = !poleActive[index];
+    const activeCount = poleActive.filter(Boolean).length;
+    statusTextEl.textContent = `Pole ${index + 1} ${poleActive[index] ? "ON" : "OFF"} (${activeCount}/4 active)`;
+  }
 
   const keys = new Set();
 
@@ -710,8 +741,11 @@
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Magnetic flux arcs connecting adjacent N <-> S poles
+    // Magnetic flux arcs connecting adjacent active N <-> S poles
     for (let i = 0; i < 4; i++) {
+      const next = (i + 1) % 4;
+      if (!poleActive[i] || !poleActive[next]) continue;
+
       const a1 = poleAngle + (i * Math.PI) / 2;
       const a2 = poleAngle + ((i + 1) * Math.PI) / 2;
       const midA = (a1 + a2) / 2;
@@ -773,24 +807,33 @@
 
       ctx.restore();
 
-      // Pole glow
-      ctx.fillStyle = isNorth
-        ? "rgba(56, 232, 255, 0.28)"
-        : "rgba(255, 84, 112, 0.28)";
-      ctx.beginPath();
-      ctx.arc(px, py, 16, 0, Math.PI * 2);
-      ctx.fill();
+      // Pole glow (only when active)
+      const isActive = poleActive[i];
+      if (isActive) {
+        ctx.fillStyle = isNorth
+          ? "rgba(56, 232, 255, 0.3)"
+          : "rgba(255, 84, 112, 0.3)";
+        ctx.beginPath();
+        ctx.arc(px, py, 16, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       // Magnetic pole tip
-      ctx.fillStyle = isNorth ? "#38e8ff" : "#ff5470";
-      ctx.strokeStyle = "#f2f7ff";
+      ctx.fillStyle = isActive
+        ? isNorth
+          ? "#38e8ff"
+          : "#ff5470"
+        : "#223047";
+      ctx.strokeStyle = isActive ? "#f2f7ff" : "#5e7294";
       ctx.lineWidth = 1.5;
+      if (!isActive) ctx.setLineDash([3, 3]);
       ctx.beginPath();
       ctx.arc(px, py, 11, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+      ctx.setLineDash([]);
 
-      ctx.fillStyle = "#081020";
+      ctx.fillStyle = isActive ? "#081020" : "#7c91b5";
       ctx.font = "bold 10px system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
@@ -983,8 +1026,34 @@
     if (e.code === "Space" && state === GameState.PLAYING) {
       polarity *= -1;
       updateHUD();
+    } else if (
+      (e.code === "Digit1" ||
+        e.code === "Digit2" ||
+        e.code === "Digit3" ||
+        e.code === "Digit4") &&
+      state === GameState.PLAYING
+    ) {
+      const idx = Number(e.code.replace("Digit", "")) - 1;
+      togglePole(idx);
     } else if (e.code === "KeyP" && (state === GameState.PLAYING || state === GameState.PAUSED)) {
       togglePause();
+    }
+  });
+
+  canvas.addEventListener("click", (e) => {
+    if (state !== GameState.PLAYING) return;
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = WIDTH / rect.width;
+    const scaleY = HEIGHT / rect.height;
+    const mx = (e.clientX - rect.left) * scaleX;
+    const my = (e.clientY - rect.top) * scaleY;
+
+    const positions = getPolePositions();
+    for (const p of positions) {
+      if (Math.hypot(mx - p.x, my - p.y) <= 22) {
+        togglePole(p.index);
+        break;
+      }
     }
   });
 
