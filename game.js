@@ -9,6 +9,8 @@
   const fieldStateEl = document.getElementById("field-state");
   const gravityArrowEl = document.getElementById("gravity-arrow");
   const energyEl = document.getElementById("energy");
+  const levelEl = document.getElementById("level");
+  const timerEl = document.getElementById("timer");
   const statusTextEl = document.getElementById("status-text");
 
   const overlayEl = document.getElementById("overlay");
@@ -39,7 +41,11 @@
   let lives = 3;
   const MAX_ENERGY = 100;
   const POLE_ACTIVATION_COST = 8;
+  const LEVEL_TIMES = { 1: 90, 2: 45 };
+  const LEVEL_2_SCORE = 50;
   let energy = MAX_ENERGY;
+  let level = 1;
+  let timeLeft = LEVEL_TIMES[1];
   let lastTime = 0;
   let spawnTimer = 0;
   let timeElapsed = 0;
@@ -269,6 +275,8 @@
     score = 0;
     lives = 3;
     energy = MAX_ENERGY;
+    level = 1;
+    timeLeft = LEVEL_TIMES[1];
     polarity = 1;
     poleAngle = 0;
     gravityDir = 0;
@@ -338,6 +346,12 @@
     }
     if (energyEl) {
       energyEl.textContent = `${energy}`;
+    }
+    if (levelEl) {
+      levelEl.textContent = `${level}`;
+    }
+    if (timerEl) {
+      timerEl.textContent = `${Math.ceil(timeLeft)}s`;
     }
   }
 
@@ -519,6 +533,26 @@
     }
 
     timeElapsed += dt;
+
+    // Level countdown timer
+    timeLeft = Math.max(0, timeLeft - dt);
+    if (level === 1 && score >= LEVEL_2_SCORE) {
+      level = 2;
+      timeLeft = LEVEL_TIMES[2];
+      statusTextEl.textContent = "Level 2! Challenging timer: 45s";
+    }
+    if (timeLeft <= 0) {
+      updateHUD();
+      showOverlay(
+        "Time's Up!",
+        `Reached Level ${level} with score ${score}. Press Play Again to restart.`,
+        "Play Again"
+      );
+      state = GameState.GAME_OVER;
+      statusTextEl.textContent = "Time's Up";
+      return;
+    }
+    updateHUD();
 
     // Player-controlled rotation of the gondola's 4 magnetic poles
     let rotateDir = 0;
