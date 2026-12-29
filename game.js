@@ -188,6 +188,7 @@
     for (let i = 0; i < PARTICLE_COUNT; i++) {
       energyParticles.push({
         t: i / PARTICLE_COUNT,
+        dir: 1,
         speed: 0.065 + Math.random() * 0.045,
         offset: (Math.random() - 0.5) * 8,
         size: 2.2 + Math.random() * 2.4,
@@ -310,38 +311,63 @@
     }
   }
 
+  const magneticLinks = [];
+
   function updateEnergyParticles(dt) {
     const poles = getPolePositions();
+    magneticLinks.length = 0;
 
     for (const p of energyParticles) {
-      // Base speed along the winding tube
       let speedMod = 1;
       const sample = sampleTubePoint(p.t);
+      // Tangent vector pointing forward along the tube
+      const tx = sample.ny;
+      const ty = -sample.nx;
       const px = sample.x + sample.nx * p.offset;
       const py = sample.y + sample.ny * p.offset;
 
-      // Active poles near a particle guide its lane offset and speed inside the tube
       for (let i = 0; i < poles.length; i++) {
         if (!poleActive[i]) continue;
         const pole = poles[i];
         const dx = pole.x - px;
         const dy = pole.y - py;
         const dist = Math.hypot(dx, dy);
-        if (dist < 135 && dist > 1) {
+
+        if (dist < 145 && dist > 1) {
           const isNorth = (i % 2 === 0) === (polarity === 1);
-          const pull = (1 - dist / 135) * (isNorth ? 1 : -1);
-          // Guide particle smoothly along the tube normal
-          const align = (dx * sample.nx + dy * sample.ny) / dist;
-          p.offset += align * pull * 28 * dt;
-          speedMod += pull * 0.35;
+          // N poles attract (+1), S poles repel (-1)
+          const sign = isNorth ? 1 : -1;
+          const strength = 1 - dist / 145;
+
+          // Change particle direction along the tube based on attraction/repulsion
+          const tangentDot = (dx * tx + dy * ty) / dist;
+          if (Math.abs(tangentDot) > 0.18 && strength > 0.25) {
+            p.dir = tangentDot * sign >= 0 ? 1 : -1;
+          }
+
+          // Pull or push lane offset perpendicular to the tube
+          const normalDot = (dx * sample.nx + dy * sample.ny) / dist;
+          p.offset += normalDot * sign * strength * 42 * dt;
+          speedMod += strength * 0.65;
+
+          // Keep a few visual link lines for clear feedback
+          if (magneticLinks.length < 10 && strength > 0.3) {
+            magneticLinks.push({
+              x1: pole.x,
+              y1: pole.y,
+              x2: px,
+              y2: py,
+              attract: isNorth,
+              alpha: strength * 0.55,
+            });
+          }
         }
       }
 
-      // Gently re-center and clamp offset within the hollow tube channel
       p.offset *= 0.985;
       p.offset = Math.max(-8, Math.min(8, p.offset));
 
-      p.t += p.speed * polarity * Math.max(0.35, speedMod) * dt;
+      p.t += p.speed * p.dir * Math.max(0.4, speedMod) * dt;
       if (p.t >= 1) p.t -= 1;
       if (p.t < 0) p.t += 1;
     }
@@ -1020,7 +1046,7 @@
       // Smooth trailing tail behind each moving particle along the tube
       const trailSteps = 3;
       for (let s = trailSteps; s >= 1; s--) {
-        let trailT = p.t - s * 0.008 * polarity;
+        let trailT = p.t - s * 0.008 * p.dir;
         if (trailT < 0) trailT += 1;
         if (trailT >= 1) trailT -= 1;
         const ts = sampleTubePoint(trailT);
@@ -1063,9 +1089,26 @@
     ctx.restore();
   }
 
+  function drawMagneticLinks() {
+    ctx.save();
+    ctx.setLineDash([4, 5]);
+    ctx.lineWidth = 1.5;
+    for (const link of magneticLinks) {
+      ctx.strokeStyle = link.attract
+        ? `rgba(56, 232, 255, ${link.alpha})`
+        : `rgba(255, 84, 112, ${link.alpha})`;
+      ctx.beginPath();
+      ctx.moveTo(link.x1, link.y1);
+      ctx.lineTo(link.x2, link.y2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function render() {
     drawBackground();
     drawEnergyParticles();
+    drawMagneticLinks();
     drawQuadrupole();
     drawEntities();
     drawGondola();
