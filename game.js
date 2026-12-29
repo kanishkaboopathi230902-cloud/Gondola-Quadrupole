@@ -183,7 +183,16 @@
     }
 
     timeElapsed += dt;
-    poleAngle += dt * 0.45 * polarity;
+
+    // Player-controlled rotation of the gondola's 4 magnetic poles
+    let rotateDir = 0;
+    if (keys.has("KeyQ")) rotateDir -= 1;
+    if (keys.has("KeyE")) rotateDir += 1;
+    if (rotateDir !== 0) {
+      poleAngle += rotateDir * 2.4 * dt;
+    } else {
+      poleAngle += dt * 0.45 * polarity;
+    }
 
     // Gondola movement
     let moveX = 0;
@@ -591,36 +600,61 @@
   }
 
   function drawQuadrupole() {
-    const radius = 195;
+    const radius = 56;
 
-    // Field rings
     ctx.save();
-    ctx.translate(CENTER_X, CENTER_Y);
+    ctx.translate(gondola.x, gondola.y);
+
+    // Quadrupole field rings centered on the gondola
     ctx.strokeStyle =
       polarity === 1
-        ? "rgba(56, 232, 255, 0.16)"
-        : "rgba(255, 190, 59, 0.16)";
+        ? "rgba(56, 232, 255, 0.24)"
+        : "rgba(255, 190, 59, 0.24)";
     ctx.lineWidth = 1.5;
-    for (let r = 80; r <= radius; r += 55) {
-      ctx.beginPath();
-      ctx.arc(0, 0, r, 0, Math.PI * 2);
-      ctx.stroke();
-    }
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.stroke();
 
-    // 4 magnetic poles
+    ctx.setLineDash([4, 6]);
+    ctx.beginPath();
+    ctx.arc(0, 0, radius + 22, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 4 magnetic poles mounted to the gondola mechanism
     for (let i = 0; i < 4; i++) {
       const a = poleAngle + (i * Math.PI) / 2;
       const px = Math.cos(a) * radius;
       const py = Math.sin(a) * radius;
       const isNorth = (i % 2 === 0) === (polarity === 1);
 
-      ctx.fillStyle = isNorth ? "#38e8ff" : "#ff5470";
+      // Strut arm connecting pole to gondola
+      ctx.strokeStyle = "rgba(180, 206, 238, 0.65)";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(px, py);
+      ctx.stroke();
+
+      // Pole glow
+      ctx.fillStyle = isNorth
+        ? "rgba(56, 232, 255, 0.26)"
+        : "rgba(255, 84, 112, 0.26)";
       ctx.beginPath();
       ctx.arc(px, py, 16, 0, Math.PI * 2);
       ctx.fill();
 
+      // Pole coil body
+      ctx.fillStyle = isNorth ? "#38e8ff" : "#ff5470";
+      ctx.strokeStyle = "#f2f7ff";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(px, py, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
       ctx.fillStyle = "#081020";
-      ctx.font = "bold 12px system-ui, sans-serif";
+      ctx.font = "bold 10px system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(isNorth ? "N" : "S", px, py + 0.5);
