@@ -364,10 +364,18 @@
         }
       }
 
+      // Gravity along the tube slope in the particle's current direction
+      // Positive when moving downhill, negative when climbing uphill
+      const GRAVITY_STRENGTH = 0.55;
+      const gravitySlope = ty * p.dir;
+      speedMod += gravitySlope * GRAVITY_STRENGTH;
+      // Subtle downward sag inside the hollow tube channel
+      p.offset += sample.ny * 10 * dt;
+
       p.offset *= 0.985;
       p.offset = Math.max(-8, Math.min(8, p.offset));
 
-      p.t += p.speed * p.dir * Math.max(0.4, speedMod) * dt;
+      p.t += p.speed * p.dir * Math.max(0.28, speedMod) * dt;
       if (p.t >= 1) p.t -= 1;
       if (p.t < 0) p.t += 1;
     }
