@@ -60,19 +60,91 @@
   const hazards = [];
 
   const energyParticles = [];
-  const PARTICLE_COUNT = 42;
+  const PARTICLE_COUNT = 36;
+
+  // Winding tube path defined as connected cubic Bezier segments inside PLAY_AREA
+  const TUBE_SEGMENTS = [
+    {
+      p0: { x: PLAY_AREA.x + 24, y: PLAY_AREA.y + 72 },
+      p1: { x: PLAY_AREA.x + 150, y: PLAY_AREA.y + 20 },
+      p2: { x: PLAY_AREA.x + 190, y: PLAY_AREA.y + 215 },
+      p3: { x: PLAY_AREA.x + 315, y: PLAY_AREA.y + 185 },
+    },
+    {
+      p0: { x: PLAY_AREA.x + 315, y: PLAY_AREA.y + 185 },
+      p1: { x: PLAY_AREA.x + 415, y: PLAY_AREA.y + 160 },
+      p2: { x: PLAY_AREA.x + 355, y: PLAY_AREA.y + 320 },
+      p3: { x: PLAY_AREA.x + 495, y: PLAY_AREA.y + 310 },
+    },
+    {
+      p0: { x: PLAY_AREA.x + 495, y: PLAY_AREA.y + 310 },
+      p1: { x: PLAY_AREA.x + 625, y: PLAY_AREA.y + 300 },
+      p2: { x: PLAY_AREA.x + 565, y: PLAY_AREA.y + 95 },
+      p3: { x: PLAY_AREA.x + 685, y: PLAY_AREA.y + 125 },
+    },
+    {
+      p0: { x: PLAY_AREA.x + 685, y: PLAY_AREA.y + 125 },
+      p1: { x: PLAY_AREA.x + 770, y: PLAY_AREA.y + 145 },
+      p2: { x: PLAY_AREA.x + 720, y: PLAY_AREA.y + 290 },
+      p3: { x: PLAY_AREA.x + PLAY_AREA.width - 24, y: PLAY_AREA.y + 265 },
+    },
+  ];
+
+  function evalCubicBezier(seg, u) {
+    const mu = 1 - u;
+    const mu2 = mu * mu;
+    const u2 = u * u;
+    return {
+      x:
+        mu2 * mu * seg.p0.x +
+        3 * mu2 * u * seg.p1.x +
+        3 * mu * u2 * seg.p2.x +
+        u2 * u * seg.p3.x,
+      y:
+        mu2 * mu * seg.p0.y +
+        3 * mu2 * u * seg.p1.y +
+        3 * mu * u2 * seg.p2.y +
+        u2 * u * seg.p3.y,
+    };
+  }
+
+  function evalCubicBezierTangent(seg, u) {
+    const mu = 1 - u;
+    return {
+      x:
+        3 * mu * mu * (seg.p1.x - seg.p0.x) +
+        6 * mu * u * (seg.p2.x - seg.p1.x) +
+        3 * u * u * (seg.p3.x - seg.p2.x),
+      y:
+        3 * mu * mu * (seg.p1.y - seg.p0.y) +
+        6 * mu * u * (seg.p2.y - seg.p1.y) +
+        3 * u * u * (seg.p3.y - seg.p2.y),
+    };
+  }
+
+  function sampleTubePoint(t) {
+    const count = TUBE_SEGMENTS.length;
+    const scaled = Math.max(0, Math.min(0.99999, t)) * count;
+    const idx = Math.floor(scaled);
+    const u = scaled - idx;
+    const seg = TUBE_SEGMENTS[idx];
+    const pos = evalCubicBezier(seg, u);
+    const tan = evalCubicBezierTangent(seg, u);
+    const len = Math.hypot(tan.x, tan.y) || 1;
+    // Unit normal perpendicular to tube direction
+    return { x: pos.x, y: pos.y, nx: -tan.y / len, ny: tan.x / len };
+  }
 
   function initEnergyParticles() {
     energyParticles.length = 0;
     for (let i = 0; i < PARTICLE_COUNT; i++) {
       energyParticles.push({
-        x: PLAY_AREA.x + Math.random() * PLAY_AREA.width,
-        y: PLAY_AREA.y + Math.random() * PLAY_AREA.height,
-        vx: (Math.random() - 0.5) * 46,
-        vy: -14 - Math.random() * 28,
-        size: 1.8 + Math.random() * 2.6,
+        t: i / PARTICLE_COUNT,
+        speed: 0.065 + Math.random() * 0.045,
+        offset: (Math.random() - 0.5) * 8,
+        size: 2.2 + Math.random() * 2.4,
         phase: Math.random() * Math.PI * 2,
-        speedPulse: 1.5 + Math.random() * 2.5,
+        speedPulse: 2 + Math.random() * 2.5,
       });
     }
   }
@@ -192,28 +264,9 @@
 
   function updateEnergyParticles(dt) {
     for (const p of energyParticles) {
-      // Gentle magnetic deflection from the gondola's quadrupole
-      const dx = gondola.x - p.x;
-      const dy = gondola.y - p.y;
-      const dist = Math.hypot(dx, dy);
-      if (dist < 140 && dist > 18) {
-        const force = (1 - dist / 140) * 60 * polarity;
-        p.vx += (dx / dist) * force * dt;
-        p.vy += (dy / dist) * force * dt;
-      }
-
-      // Soft damping so particles keep gliding smoothly
-      p.vx *= 0.992;
-      p.vy *= 0.992;
-
-      p.x += (p.vx + Math.sin(timeElapsed * 1.4 + p.phase) * 14) * dt;
-      p.y += p.vy * dt;
-
-      // Wrap smoothly inside PLAY_AREA
-      if (p.x < PLAY_AREA.x) p.x = PLAY_AREA.x + PLAY_AREA.width;
-      if (p.x > PLAY_AREA.x + PLAY_AREA.width) p.x = PLAY_AREA.x;
-      if (p.y < PLAY_AREA.y) p.y = PLAY_AREA.y + PLAY_AREA.height;
-      if (p.y > PLAY_AREA.y + PLAY_AREA.height) p.y = PLAY_AREA.y;
+      p.t += p.speed * polarity * dt;
+      if (p.t >= 1) p.t -= 1;
+      if (p.t < 0) p.t += 1;
     }
   }
 
@@ -574,65 +627,56 @@
   }
 
   function drawWindingTube() {
-    const startX = PLAY_AREA.x + 28;
-    const endX = PLAY_AREA.x + PLAY_AREA.width - 28;
-    const midY = PLAY_AREA.y + PLAY_AREA.height - 62;
-
     ctx.save();
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
     const traceTube = () => {
       ctx.beginPath();
-      ctx.moveTo(startX, midY - 75);
-      ctx.bezierCurveTo(
-        startX + 190,
-        midY - 190,
-        startX + 260,
-        midY + 60,
-        CENTER_X,
-        midY - 40
-      );
-      ctx.bezierCurveTo(
-        CENTER_X + 150,
-        midY - 140,
-        endX - 180,
-        midY + 90,
-        endX,
-        midY - 60
-      );
+      const first = TUBE_SEGMENTS[0].p0;
+      ctx.moveTo(first.x, first.y);
+      for (const seg of TUBE_SEGMENTS) {
+        ctx.bezierCurveTo(
+          seg.p1.x,
+          seg.p1.y,
+          seg.p2.x,
+          seg.p2.y,
+          seg.p3.x,
+          seg.p3.y
+        );
+      }
     };
 
     // Outer casing
     traceTube();
-    ctx.strokeStyle = "rgba(22, 38, 66, 0.9)";
-    ctx.lineWidth = 34;
+    ctx.strokeStyle = "rgba(18, 32, 58, 0.92)";
+    ctx.lineWidth = 36;
     ctx.stroke();
 
     // Glowing border
     traceTube();
     ctx.strokeStyle =
       polarity === 1
-        ? "rgba(56, 232, 255, 0.55)"
-        : "rgba(255, 190, 59, 0.55)";
-    ctx.lineWidth = 26;
+        ? "rgba(56, 232, 255, 0.58)"
+        : "rgba(255, 190, 59, 0.58)";
+    ctx.lineWidth = 28;
     ctx.stroke();
 
     // Inner hollow channel
     traceTube();
-    ctx.strokeStyle = "rgba(7, 13, 26, 0.88)";
-    ctx.lineWidth = 18;
+    ctx.strokeStyle = "rgba(7, 13, 26, 0.9)";
+    ctx.lineWidth = 20;
     ctx.stroke();
 
-    // Animated dashed energy pulse along the winding tube
+    // Animated dashed energy guide inside the winding tube
     traceTube();
-    ctx.setLineDash([12, 24]);
+    ctx.setLineDash([12, 26]);
     ctx.lineDashOffset = -timeElapsed * 55 * polarity;
     ctx.strokeStyle =
       polarity === 1
-        ? "rgba(110, 247, 255, 0.85)"
-        : "rgba(255, 210, 102, 0.85)";
-    ctx.lineWidth = 4;
+        ? "rgba(110, 247, 255, 0.42)"
+        : "rgba(255, 210, 102, 0.42)";
+    ctx.lineWidth = 3;
     ctx.stroke();
 
     ctx.restore();
@@ -835,23 +879,26 @@
     ctx.clip();
 
     for (const p of energyParticles) {
-      const pulse = 0.65 + 0.35 * Math.sin(timeElapsed * p.speedPulse + p.phase);
-      const glowRadius = p.size * (3.2 + pulse * 1.6);
+      const sample = sampleTubePoint(p.t);
+      const px = sample.x + sample.nx * p.offset;
+      const py = sample.y + sample.ny * p.offset;
+      const pulse = 0.7 + 0.3 * Math.sin(timeElapsed * p.speedPulse + p.phase);
+      const glowRadius = p.size * (3.0 + pulse * 1.4);
 
-      const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, glowRadius);
+      const grad = ctx.createRadialGradient(px, py, 0, px, py, glowRadius);
       if (polarity === 1) {
-        grad.addColorStop(0, `rgba(220, 252, 255, ${0.9 * pulse})`);
-        grad.addColorStop(0.35, `rgba(56, 232, 255, ${0.55 * pulse})`);
+        grad.addColorStop(0, `rgba(225, 253, 255, ${0.95 * pulse})`);
+        grad.addColorStop(0.35, `rgba(56, 232, 255, ${0.65 * pulse})`);
         grad.addColorStop(1, "rgba(56, 232, 255, 0)");
       } else {
-        grad.addColorStop(0, `rgba(255, 248, 210, ${0.9 * pulse})`);
-        grad.addColorStop(0.35, `rgba(255, 190, 59, ${0.55 * pulse})`);
+        grad.addColorStop(0, `rgba(255, 248, 215, ${0.95 * pulse})`);
+        grad.addColorStop(0.35, `rgba(255, 190, 59, ${0.65 * pulse})`);
         grad.addColorStop(1, "rgba(255, 190, 59, 0)");
       }
 
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, glowRadius, 0, Math.PI * 2);
+      ctx.arc(px, py, glowRadius, 0, Math.PI * 2);
       ctx.fill();
     }
 
