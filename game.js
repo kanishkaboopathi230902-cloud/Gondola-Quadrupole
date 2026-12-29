@@ -690,51 +690,98 @@
   }
 
   function drawQuadrupole() {
-    const radius = 56;
+    const sleeveX = gondola.x;
+    const sleeveY = gondola.y - gondola.height / 2 - 22;
+    const sleeveRadius = 14;
+    const poleRadius = 46;
 
     ctx.save();
-    ctx.translate(gondola.x, gondola.y);
+    ctx.translate(sleeveX, sleeveY);
 
-    // Quadrupole field rings centered on the gondola
+    // Outer quadrupole field ring
+    ctx.setLineDash([5, 6]);
     ctx.strokeStyle =
       polarity === 1
-        ? "rgba(56, 232, 255, 0.24)"
-        : "rgba(255, 190, 59, 0.24)";
+        ? "rgba(56, 232, 255, 0.28)"
+        : "rgba(255, 190, 59, 0.28)";
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.arc(0, 0, radius, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.setLineDash([4, 6]);
-    ctx.beginPath();
-    ctx.arc(0, 0, radius + 22, 0, Math.PI * 2);
+    ctx.arc(0, 0, poleRadius + 16, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // 4 magnetic poles mounted to the gondola mechanism
+    // Magnetic flux arcs connecting adjacent N <-> S poles
+    for (let i = 0; i < 4; i++) {
+      const a1 = poleAngle + (i * Math.PI) / 2;
+      const a2 = poleAngle + ((i + 1) * Math.PI) / 2;
+      const midA = (a1 + a2) / 2;
+      const x1 = Math.cos(a1) * poleRadius;
+      const y1 = Math.sin(a1) * poleRadius;
+      const x2 = Math.cos(a2) * poleRadius;
+      const y2 = Math.sin(a2) * poleRadius;
+      const cx = Math.cos(midA) * (poleRadius * 0.48);
+      const cy = Math.sin(midA) * (poleRadius * 0.48);
+
+      ctx.strokeStyle =
+        polarity === 1
+          ? "rgba(56, 232, 255, 0.34)"
+          : "rgba(255, 190, 59, 0.34)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.quadraticCurveTo(cx, cy, x2, y2);
+      ctx.stroke();
+    }
+
+    // Metallic cable-sleeve collar housing
+    ctx.fillStyle = "#223452";
+    ctx.strokeStyle = "#8eb2e0";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, sleeveRadius + 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner cable bore
+    ctx.fillStyle = "#0a1324";
+    ctx.beginPath();
+    ctx.arc(0, 0, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 4 magnetic poles clamped around the cable-sleeve quadrupole mechanism
     for (let i = 0; i < 4; i++) {
       const a = poleAngle + (i * Math.PI) / 2;
-      const px = Math.cos(a) * radius;
-      const py = Math.sin(a) * radius;
+      const px = Math.cos(a) * poleRadius;
+      const py = Math.sin(a) * poleRadius;
       const isNorth = (i % 2 === 0) === (polarity === 1);
 
-      // Strut arm connecting pole to gondola
-      ctx.strokeStyle = "rgba(180, 206, 238, 0.65)";
-      ctx.lineWidth = 2.5;
+      ctx.save();
+      ctx.rotate(a);
+
+      // Structural yoke arm from cable sleeve to pole
+      ctx.fillStyle = "#3a557c";
+      ctx.strokeStyle = "#9ab8e0";
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(px, py);
+      ctx.roundRect(sleeveRadius, -5, poleRadius - sleeveRadius - 8, 10, 3);
+      ctx.fill();
       ctx.stroke();
+
+      // Copper electromagnet coil band
+      ctx.fillStyle = "#d9822b";
+      ctx.fillRect(sleeveRadius + 8, -7, 10, 14);
+
+      ctx.restore();
 
       // Pole glow
       ctx.fillStyle = isNorth
-        ? "rgba(56, 232, 255, 0.26)"
-        : "rgba(255, 84, 112, 0.26)";
+        ? "rgba(56, 232, 255, 0.28)"
+        : "rgba(255, 84, 112, 0.28)";
       ctx.beginPath();
       ctx.arc(px, py, 16, 0, Math.PI * 2);
       ctx.fill();
 
-      // Pole coil body
+      // Magnetic pole tip
       ctx.fillStyle = isNorth ? "#38e8ff" : "#ff5470";
       ctx.strokeStyle = "#f2f7ff";
       ctx.lineWidth = 1.5;
