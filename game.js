@@ -8,6 +8,7 @@
   const livesEl = document.getElementById("lives");
   const fieldStateEl = document.getElementById("field-state");
   const gravityArrowEl = document.getElementById("gravity-arrow");
+  const energyEl = document.getElementById("energy");
   const statusTextEl = document.getElementById("status-text");
 
   const overlayEl = document.getElementById("overlay");
@@ -36,6 +37,9 @@
   let state = GameState.MENU;
   let score = 0;
   let lives = 3;
+  const MAX_ENERGY = 100;
+  const POLE_ACTIVATION_COST = 8;
+  let energy = MAX_ENERGY;
   let lastTime = 0;
   let spawnTimer = 0;
   let timeElapsed = 0;
@@ -93,13 +97,27 @@
 
   function togglePole(index) {
     if (index < 0 || index > 3) return;
+    if (!poleActive[index]) {
+      if (energy < POLE_ACTIVATION_COST) {
+        statusTextEl.textContent = "Low energy! Collect orbs or hit targets to recharge";
+        return;
+      }
+      energy = Math.max(0, energy - POLE_ACTIVATION_COST);
+    }
     poleActive[index] = !poleActive[index];
     const activeCount = poleActive.filter(Boolean).length;
+    updateHUD();
     statusTextEl.textContent = `Pole ${index + 1} ${poleActive[index] ? "ON" : "OFF"} (${activeCount}/4 active)`;
     registerPlayerAction();
   }
 
   function alternatePolePair() {
+    const pairCost = POLE_ACTIVATION_COST * 2;
+    if (energy < pairCost) {
+      statusTextEl.textContent = "Low energy! Collect orbs or hit targets to recharge";
+      return;
+    }
+    energy = Math.max(0, energy - pairCost);
     const pairAOn = poleActive[0] && poleActive[2] && !poleActive[1] && !poleActive[3];
     if (pairAOn) {
       poleActive[0] = false;
@@ -114,6 +132,7 @@
       poleActive[3] = false;
       statusTextEl.textContent = "Alternate: Poles 1 & 3 active (Pair A)";
     }
+    updateHUD();
     registerPlayerAction();
   }
 
@@ -249,6 +268,7 @@
   function resetGame() {
     score = 0;
     lives = 3;
+    energy = MAX_ENERGY;
     polarity = 1;
     poleAngle = 0;
     gravityDir = 0;
@@ -315,6 +335,9 @@
     fieldStateEl.textContent = polarity === 1 ? "N/S" : "S/N";
     if (gravityArrowEl) {
       gravityArrowEl.textContent = GRAVITY_DIRS[gravityDir].label.split(" ")[0];
+    }
+    if (energyEl) {
+      energyEl.textContent = `${energy}`;
     }
   }
 
@@ -469,6 +492,7 @@
           const ts = sampleTubePoint(tgt.t);
           if (Math.hypot(upx - ts.x, upy - ts.y) < tgt.radius + p.size) {
             score += 5;
+            energy = Math.min(MAX_ENERGY, energy + 4);
             tgt.flash = 0.35;
             p.targetCooldown = 1.4;
             updateHUD();
@@ -569,6 +593,7 @@
 
       if (dist < 30) {
         score += 10;
+        energy = Math.min(MAX_ENERGY, energy + 10);
         updateHUD();
         orbs.splice(i, 1);
         continue;
