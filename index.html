@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gondola Quadrupole</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="game-shell">
+    <header class="game-header">
+      <h1 class="game-title">Gondola Quadrupole</h1>
+      <div class="hud" aria-label="Game status">
+        <div class="hud-item">
+          <span class="hud-label">Score</span>
+          <span id="score" class="hud-value">0</span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">Stability</span>
+          <span id="lives" class="hud-value">3</span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">Field</span>
+          <span id="field-state" class="hud-value">N/S</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="canvas-wrapper">
+      <canvas id="gameCanvas" width="900" height="560" aria-label="Gondola Quadrupole game canvas"></canvas>
+
+      <div id="overlay" class="overlay visible">
+        <div class="overlay-card">
+          <h2 id="overlay-title">Gondola Quadrupole</h2>
+          <p id="overlay-message">
+            Guide the gondola through the quadrupole field. Collect cyan orbs and avoid red sparks.
+          </p>
+          <ul class="controls-list">
+            <li><kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd> Move gondola</li>
+            <li><kbd>W</kbd>/<kbd>S</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd> Adjust cable height</li>
+            <li><kbd>Space</kbd> Flip quadrupole polarity</li>
+            <li><kbd>P</kbd> Pause / Resume</li>
+          </ul>
+          <button id="start-btn" class="btn-primary" type="button">Start Game</button>
+        </div>
+      </div>
+    </main>
+
+    <footer class="game-footer">
+      <span>HTML5 Canvas 2D • Basic Game Structure</span>
+      <span id="status-text">Ready</span>
+    </footer>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
