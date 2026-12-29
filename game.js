@@ -74,6 +74,23 @@
     statusTextEl.textContent = `Pole ${index + 1} ${poleActive[index] ? "ON" : "OFF"} (${activeCount}/4 active)`;
   }
 
+  function alternatePolePair() {
+    const pairAOn = poleActive[0] && poleActive[2] && !poleActive[1] && !poleActive[3];
+    if (pairAOn) {
+      poleActive[0] = false;
+      poleActive[2] = false;
+      poleActive[1] = true;
+      poleActive[3] = true;
+      statusTextEl.textContent = "Alternate: Poles 2 & 4 active (Pair B)";
+    } else {
+      poleActive[0] = true;
+      poleActive[2] = true;
+      poleActive[1] = false;
+      poleActive[3] = false;
+      statusTextEl.textContent = "Alternate: Poles 1 & 3 active (Pair A)";
+    }
+  }
+
   const keys = new Set();
 
   const gondola = {
@@ -294,8 +311,37 @@
   }
 
   function updateEnergyParticles(dt) {
+    const poles = getPolePositions();
+
     for (const p of energyParticles) {
-      p.t += p.speed * polarity * dt;
+      // Base speed along the winding tube
+      let speedMod = 1;
+      const sample = sampleTubePoint(p.t);
+      const px = sample.x + sample.nx * p.offset;
+      const py = sample.y + sample.ny * p.offset;
+
+      // Active poles near a particle guide its lane offset and speed inside the tube
+      for (let i = 0; i < poles.length; i++) {
+        if (!poleActive[i]) continue;
+        const pole = poles[i];
+        const dx = pole.x - px;
+        const dy = pole.y - py;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 135 && dist > 1) {
+          const isNorth = (i % 2 === 0) === (polarity === 1);
+          const pull = (1 - dist / 135) * (isNorth ? 1 : -1);
+          // Guide particle smoothly along the tube normal
+          const align = (dx * sample.nx + dy * sample.ny) / dist;
+          p.offset += align * pull * 28 * dt;
+          speedMod += pull * 0.35;
+        }
+      }
+
+      // Gently re-center and clamp offset within the hollow tube channel
+      p.offset *= 0.985;
+      p.offset = Math.max(-8, Math.min(8, p.offset));
+
+      p.t += p.speed * polarity * Math.max(0.35, speedMod) * dt;
       if (p.t >= 1) p.t -= 1;
       if (p.t < 0) p.t += 1;
     }
@@ -1025,7 +1071,11 @@
 
     if (e.code === "Space" && state === GameState.PLAYING) {
       polarity *= -1;
+      alternatePolePair();
       updateHUD();
+    } else if (e.code === "Tab" && state === GameState.PLAYING) {
+      e.preventDefault();
+      alternatePolePair();
     } else if (
       (e.code === "Digit1" ||
         e.code === "Digit2" ||
