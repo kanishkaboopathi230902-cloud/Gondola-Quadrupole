@@ -135,6 +135,19 @@
 
   const energyParticles = [];
   const PARTICLE_COUNT = 36;
+  const TUBE_INNER_HALF_WIDTH = 10;
+
+  // Tube obstacles (at normalized positions along the winding tube)
+  const tubeObstacles = [
+    { t: 0.32, radius: 10, phase: 0 },
+    { t: 0.68, radius: 10, phase: Math.PI / 2 },
+  ];
+
+  // Target areas (glowing gates along the winding tube)
+  const tubeTargets = [
+    { t: 0.16, radius: 18, flash: 0 },
+    { t: 0.86, radius: 18, flash: 0 },
+  ];
 
   // Winding tube path defined as connected cubic Bezier segments inside PLAY_AREA
   const TUBE_SEGMENTS = [
@@ -220,6 +233,8 @@
         size: 2.2 + Math.random() * 2.4,
         phase: Math.random() * Math.PI * 2,
         speedPulse: 2 + Math.random() * 2.5,
+        hitCooldown: 0,
+        targetCooldown: 0,
       });
     }
   }
@@ -413,12 +428,58 @@
       speedMod += tx * crosswind * p.dir * 0.32;
       p.offset += sample.nx * crosswind * 14 * dt;
 
+      // Tube boundary collision (bounce softly off hollow channel walls)
       p.offset *= 0.985;
-      p.offset = Math.max(-8, Math.min(8, p.offset));
+      const maxOffset = TUBE_INNER_HALF_WIDTH - p.size * 0.6;
+      if (p.offset > maxOffset) {
+        p.offset = maxOffset * 0.88;
+      } else if (p.offset < -maxOffset) {
+        p.offset = -maxOffset * 0.88;
+      }
+
+      if (p.hitCooldown > 0) p.hitCooldown = Math.max(0, p.hitCooldown - dt);
+      if (p.targetCooldown > 0) p.targetCooldown = Math.max(0, p.targetCooldown - dt);
 
       p.t += p.speed * p.dir * Math.max(0.28, speedMod) * dt;
       if (p.t >= 1) p.t -= 1;
       if (p.t < 0) p.t += 1;
+
+      const updatedSample = sampleTubePoint(p.t);
+      const upx = updatedSample.x + updatedSample.nx * p.offset;
+      const upy = updatedSample.y + updatedSample.ny * p.offset;
+
+      // Obstacle collision: reverse particle direction on contact
+      if (p.hitCooldown <= 0) {
+        for (const obs of tubeObstacles) {
+          const os = sampleTubePoint(obs.t);
+          const sway = Math.sin(timeElapsed * 2.0 + obs.phase) * 4;
+          const ox = os.x + os.nx * sway;
+          const oy = os.y + os.ny * sway;
+          if (Math.hypot(upx - ox, upy - oy) < obs.radius + p.size) {
+            p.dir *= -1;
+            p.hitCooldown = 0.45;
+            break;
+          }
+        }
+      }
+
+      // Target area collision: award score when a particle reaches a target gate
+      if (state === GameState.PLAYING && p.targetCooldown <= 0) {
+        for (const tgt of tubeTargets) {
+          const ts = sampleTubePoint(tgt.t);
+          if (Math.hypot(upx - ts.x, upy - ts.y) < tgt.radius + p.size) {
+            score += 5;
+            tgt.flash = 0.35;
+            p.targetCooldown = 1.4;
+            updateHUD();
+            break;
+          }
+        }
+      }
+    }
+
+    for (const tgt of tubeTargets) {
+      if (tgt.flash > 0) tgt.flash = Math.max(0, tgt.flash - dt);
     }
   }
 
@@ -1222,9 +1283,58 @@
     ctx.restore();
   }
 
+  function drawTubeObstaclesAndTargets() {
+    ctx.save();
+
+    // Target areas (glowing collector rings)
+    for (const tgt of tubeTargets) {
+      const ts = sampleTubePoint(tgt.t);
+      const glow = tgt.flash > 0 ? 1 : 0.65;
+      ctx.strokeStyle =
+        tgt.flash > 0
+          ? `rgba(110, 255, 190, ${glow})`
+          : `rgba(56, 232, 160, ${0.55 + Math.sin(timeElapsed * 3) * 0.2})`;
+      ctx.lineWidth = tgt.flash > 0 ? 4 : 2.5;
+      ctx.beginPath();
+      ctx.arc(ts.x, ts.y, tgt.radius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle =
+        tgt.flash > 0
+          ? "rgba(110, 255, 190, 0.28)"
+          : "rgba(56, 232, 160, 0.12)";
+      ctx.beginPath();
+      ctx.arc(ts.x, ts.y, tgt.radius - 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Obstacles inside the winding tube
+    for (const obs of tubeObstacles) {
+      const os = sampleTubePoint(obs.t);
+      const sway = Math.sin(timeElapsed * 2.0 + obs.phase) * 4;
+      const ox = os.x + os.nx * sway;
+      const oy = os.y + os.ny * sway;
+
+      ctx.save();
+      ctx.translate(ox, oy);
+      ctx.rotate(timeElapsed * 2.4 + obs.phase);
+      ctx.fillStyle = "#ff5470";
+      ctx.strokeStyle = "#ffd6de";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(-obs.radius, -obs.radius * 0.55, obs.radius * 2, obs.radius * 1.1, 3);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
   function render() {
     drawBackground();
     drawCrosswindStreaks();
+    drawTubeObstaclesAndTargets();
     drawEnergyParticles();
     drawMagneticLinks();
     drawQuadrupole();
