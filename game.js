@@ -59,6 +59,13 @@
   const orbs = [];
   const hazards = [];
 
+  const clouds = [
+    { x: 90, y: 58, scale: 1.0, speed: 12, alpha: 0.55 },
+    { x: 340, y: 42, scale: 0.85, speed: 8, alpha: 0.42 },
+    { x: 610, y: 66, scale: 1.15, speed: 15, alpha: 0.5 },
+    { x: 820, y: 48, scale: 0.78, speed: 10, alpha: 0.38 },
+  ];
+
   function resetGame() {
     score = 0;
     lives = 3;
@@ -156,7 +163,18 @@
     }
   }
 
+  function updateClouds(dt) {
+    for (const c of clouds) {
+      c.x += c.speed * dt;
+      if (c.x - 95 * c.scale > WIDTH) {
+        c.x = -95 * c.scale;
+      }
+    }
+  }
+
   function update(dt) {
+    updateClouds(dt);
+
     if (state !== GameState.PLAYING) {
       // Gentle idle animation in menu
       poleAngle += dt * 0.25;
@@ -272,95 +290,197 @@
     }
   }
 
+  function drawClouds() {
+    ctx.save();
+    for (const c of clouds) {
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      ctx.scale(c.scale, c.scale);
+      ctx.fillStyle = `rgba(232, 244, 255, ${c.alpha})`;
+      ctx.beginPath();
+      ctx.arc(-28, 6, 18, 0, Math.PI * 2);
+      ctx.arc(-8, -4, 24, 0, Math.PI * 2);
+      ctx.arc(18, -1, 20, 0, Math.PI * 2);
+      ctx.arc(38, 7, 15, 0, Math.PI * 2);
+      ctx.arc(4, 10, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function drawSnowyPeak(peakX, peakY, leftX, rightX, baseY, shadowColor, lightColor, snowRatio) {
+    // Shaded left face
+    ctx.fillStyle = shadowColor;
+    ctx.beginPath();
+    ctx.moveTo(peakX, peakY);
+    ctx.lineTo(leftX, baseY);
+    ctx.lineTo(peakX + (rightX - leftX) * 0.06, baseY);
+    ctx.closePath();
+    ctx.fill();
+
+    // Lit right face
+    ctx.fillStyle = lightColor;
+    ctx.beginPath();
+    ctx.moveTo(peakX, peakY);
+    ctx.lineTo(peakX + (rightX - leftX) * 0.06, baseY);
+    ctx.lineTo(rightX, baseY);
+    ctx.closePath();
+    ctx.fill();
+
+    // Snow cap on both faces
+    const h = baseY - peakY;
+    const capH = h * snowRatio;
+    const leftEdgeX = peakX - (peakX - leftX) * (capH / h);
+    const rightEdgeX = peakX + (rightX - peakX) * (capH / h);
+    const midX = peakX + (rightX - leftX) * 0.06 * (capH / h);
+
+    // Shadowed snow
+    ctx.fillStyle = "#b7d3ec";
+    ctx.beginPath();
+    ctx.moveTo(peakX, peakY);
+    ctx.lineTo(leftEdgeX, peakY + capH);
+    ctx.lineTo(leftEdgeX + (midX - leftEdgeX) * 0.45, peakY + capH * 0.78);
+    ctx.lineTo(midX, peakY + capH * 1.05);
+    ctx.closePath();
+    ctx.fill();
+
+    // Bright sunlit snow
+    ctx.fillStyle = "#eef6ff";
+    ctx.beginPath();
+    ctx.moveTo(peakX, peakY);
+    ctx.lineTo(midX, peakY + capH * 1.05);
+    ctx.lineTo(midX + (rightEdgeX - midX) * 0.48, peakY + capH * 0.76);
+    ctx.lineTo(rightEdgeX, peakY + capH * 0.98);
+    ctx.closePath();
+    ctx.fill();
+  }
+
   function drawMountainBackground() {
-    // Twilight alpine sky
+    // Crisp alpine twilight-to-dawn sky
     const sky = ctx.createLinearGradient(0, 0, 0, HEIGHT);
-    sky.addColorStop(0, "#0b1a36");
-    sky.addColorStop(0.45, "#19355c");
-    sky.addColorStop(0.78, "#294b6e");
-    sky.addColorStop(1, "#0d1629");
+    sky.addColorStop(0, "#10284e");
+    sky.addColorStop(0.32, "#245282");
+    sky.addColorStop(0.62, "#5585ad");
+    sky.addColorStop(0.84, "#92b5cf");
+    sky.addColorStop(1, "#1b2e47");
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
-    // Distant moon glow
-    ctx.fillStyle = "rgba(220, 240, 255, 0.14)";
+    // Soft alpine sun/moon halo
+    const sunX = WIDTH * 0.78;
+    const sunY = 82;
+    const halo = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 110);
+    halo.addColorStop(0, "rgba(255, 248, 224, 0.95)");
+    halo.addColorStop(0.25, "rgba(235, 244, 255, 0.45)");
+    halo.addColorStop(1, "rgba(235, 244, 255, 0)");
+    ctx.fillStyle = halo;
     ctx.beginPath();
-    ctx.arc(WIDTH * 0.78, 86, 54, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#e6f2ff";
-    ctx.beginPath();
-    ctx.arc(WIDTH * 0.78, 86, 24, 0, Math.PI * 2);
+    ctx.arc(sunX, sunY, 110, 0, Math.PI * 2);
     ctx.fill();
 
-    // Far mountain range
-    ctx.fillStyle = "#162a47";
+    ctx.fillStyle = "#f7fbff";
     ctx.beginPath();
-    ctx.moveTo(0, HEIGHT);
-    ctx.lineTo(0, 280);
-    ctx.lineTo(120, 170);
-    ctx.lineTo(255, 250);
-    ctx.lineTo(410, 140);
-    ctx.lineTo(560, 245);
-    ctx.lineTo(715, 165);
-    ctx.lineTo(WIDTH, 260);
+    ctx.arc(sunX, sunY, 22, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Drifting clouds behind peaks
+    drawClouds();
+
+    // Far snowy mountain range
+    drawSnowyPeak(120, 178, -50, 310, 460, "#35557a", "#4b729c", 0.34);
+    drawSnowyPeak(395, 148, 190, 600, 460, "#2f4f73", "#496f98", 0.38);
+    drawSnowyPeak(690, 168, 490, 910, 460, "#35557a", "#5278a1", 0.35);
+
+    // Atmospheric mist band between ranges
+    const mist = ctx.createLinearGradient(0, 250, 0, 410);
+    mist.addColorStop(0, "rgba(210, 232, 250, 0)");
+    mist.addColorStop(0.55, "rgba(210, 232, 250, 0.2)");
+    mist.addColorStop(1, "rgba(210, 232, 250, 0)");
+    ctx.fillStyle = mist;
+    ctx.fillRect(0, 250, WIDTH, 160);
+
+    // Foreground snowy mountain peaks
+    drawSnowyPeak(195, 215, -20, 395, HEIGHT, "#1a314f", "#27476e", 0.42);
+    drawSnowyPeak(510, 190, 290, 745, HEIGHT, "#172d4a", "#26446b", 0.44);
+    drawSnowyPeak(810, 225, 625, 1000, HEIGHT, "#1b3352", "#2b4e78", 0.4);
+
+    // Snowdrifts along the bottom valley
+    ctx.fillStyle = "rgba(226, 240, 252, 0.22)";
+    ctx.beginPath();
+    ctx.moveTo(0, HEIGHT - 28);
+    ctx.quadraticCurveTo(220, HEIGHT - 54, 460, HEIGHT - 24);
+    ctx.quadraticCurveTo(690, HEIGHT - 50, WIDTH, HEIGHT - 22);
     ctx.lineTo(WIDTH, HEIGHT);
+    ctx.lineTo(0, HEIGHT);
     ctx.closePath();
     ctx.fill();
+  }
 
-    // Near mountain range with snow caps
-    const peaks = [
-      { x: 185, y: 195, left: 40, right: 330 },
-      { x: 510, y: 175, left: 330, right: 690 },
-      { x: 800, y: 215, left: 660, right: 940 },
-    ];
-    ctx.fillStyle = "#102038";
-    ctx.beginPath();
-    ctx.moveTo(0, HEIGHT);
-    ctx.lineTo(0, 320);
-    for (const p of peaks) {
-      ctx.lineTo(p.left, 330);
-      ctx.lineTo(p.x, p.y);
-      ctx.lineTo(p.right, 335);
-    }
-    ctx.lineTo(WIDTH, 330);
-    ctx.lineTo(WIDTH, HEIGHT);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = "rgba(215, 232, 250, 0.28)";
-    for (const p of peaks) {
-      ctx.beginPath();
-      ctx.moveTo(p.x, p.y);
-      ctx.lineTo(p.x - 38, p.y + 42);
-      ctx.lineTo(p.x - 8, p.y + 30);
-      ctx.lineTo(p.x + 12, p.y + 46);
-      ctx.lineTo(p.x + 42, p.y + 40);
-      ctx.closePath();
-      ctx.fill();
-    }
+  function getCableYAt(x) {
+    // Gentle catenary sag between towers
+    const norm = (x - WIDTH / 2) / (WIDTH / 2);
+    return gondola.cableY + (1 - norm * norm) * 14;
   }
 
   function drawCableCarTrack() {
-    // Support towers
-    const towerXs = [62, WIDTH - 62];
-    ctx.strokeStyle = "#3c527a";
-    ctx.lineWidth = 6;
+    // Steel lattice support towers
+    const towerXs = [58, WIDTH - 58];
     for (const tx of towerXs) {
+      const topY = gondola.cableY - 12;
+      ctx.save();
+      ctx.strokeStyle = "#334b6e";
+      ctx.lineWidth = 4;
+
+      // Tapered tower legs
       ctx.beginPath();
-      ctx.moveTo(tx, HEIGHT);
-      ctx.lineTo(tx, gondola.cableY - 8);
+      ctx.moveTo(tx - 16, HEIGHT);
+      ctx.lineTo(tx - 6, topY);
+      ctx.moveTo(tx + 16, HEIGHT);
+      ctx.lineTo(tx + 6, topY);
       ctx.stroke();
 
-      ctx.fillStyle = "#5c78a8";
-      ctx.fillRect(tx - 14, gondola.cableY - 12, 28, 8);
+      // Cross-bracing
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#48658f";
+      ctx.beginPath();
+      for (let y = topY + 28; y < HEIGHT - 20; y += 36) {
+        const t1 = (y - topY) / (HEIGHT - topY);
+        const t2 = (y + 36 - topY) / (HEIGHT - topY);
+        const w1 = 6 + 10 * t1;
+        const w2 = 6 + 10 * t2;
+        ctx.moveTo(tx - w1, y);
+        ctx.lineTo(tx + w2, y + 36);
+        ctx.moveTo(tx + w1, y);
+        ctx.lineTo(tx - w2, y + 36);
+      }
+      ctx.stroke();
+
+      // Top crossbar & pulley sheaves
+      ctx.fillStyle = "#627fa8";
+      ctx.fillRect(tx - 18, topY - 4, 36, 8);
+      ctx.fillStyle = "#b8d0ef";
+      ctx.beginPath();
+      ctx.arc(tx - 10, topY + 2, 4, 0, Math.PI * 2);
+      ctx.arc(tx + 10, topY + 2, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
 
-    // Main overhead cable
-    ctx.strokeStyle = "#9bb4e0";
+    // Secondary guide cable
+    ctx.strokeStyle = "rgba(180, 206, 238, 0.55)";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(0, getCableYAt(0) - 9);
+    ctx.quadraticCurveTo(WIDTH / 2, gondola.cableY + 12, WIDTH, getCableYAt(WIDTH) - 9);
+    ctx.stroke();
+
+    // Main haul cable with gentle sag
+    ctx.strokeStyle = "#dce8f8";
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.moveTo(0, gondola.cableY);
-    ctx.lineTo(WIDTH, gondola.cableY);
+    ctx.quadraticCurveTo(WIDTH / 2, gondola.cableY + 28, WIDTH, gondola.cableY);
     ctx.stroke();
   }
 
@@ -510,19 +630,26 @@
   }
 
   function drawGondola() {
-    // Support cable from overhead rail to gondola
-    ctx.strokeStyle = "#8aa2d6";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(gondola.x, gondola.cableY);
-    ctx.lineTo(gondola.x, gondola.y - gondola.height / 2);
-    ctx.stroke();
+    const anchorY = getCableYAt(gondola.x);
 
-    // Trolley pulley on cable
-    ctx.fillStyle = "#cfd9f2";
+    // Dual-wheel trolley carriage riding on the cable
+    ctx.save();
+    ctx.fillStyle = "#536f99";
+    ctx.fillRect(gondola.x - 16, anchorY - 11, 32, 6);
+    ctx.fillStyle = "#dce8f8";
     ctx.beginPath();
-    ctx.arc(gondola.x, gondola.cableY, 6, 0, Math.PI * 2);
+    ctx.arc(gondola.x - 10, anchorY - 2, 5, 0, Math.PI * 2);
+    ctx.arc(gondola.x + 10, anchorY - 2, 5, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
+
+    // Support hanger cable from trolley to gondola
+    ctx.strokeStyle = "#c8daf2";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(gondola.x, anchorY + 2);
+    ctx.lineTo(gondola.x, gondola.y - gondola.height / 2 - 4);
+    ctx.stroke();
 
     // Gondola cabin
     ctx.save();
@@ -536,18 +663,54 @@
     const hw = gondola.width / 2;
     const hh = gondola.height / 2;
 
-    ctx.fillStyle = "#1c2b4a";
-    ctx.strokeStyle = "#38e8ff";
-    ctx.lineWidth = 2.5;
+    // Curved hanger yoke on roof
+    ctx.strokeStyle = "#a8c2e6";
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.roundRect(-hw, -hh, gondola.width, gondola.height, 8);
+    ctx.moveTo(-10, -hh);
+    ctx.lineTo(0, -hh - 8);
+    ctx.lineTo(10, -hh);
+    ctx.stroke();
+
+    // Cabin body (classic alpine red-and-cream)
+    const bodyGrad = ctx.createLinearGradient(0, -hh, 0, hh);
+    bodyGrad.addColorStop(0, "#e84a5f");
+    bodyGrad.addColorStop(0.55, "#c9354b");
+    bodyGrad.addColorStop(1, "#962436");
+    ctx.fillStyle = bodyGrad;
+    ctx.strokeStyle = "#f2f7ff";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-hw, -hh, gondola.width, gondola.height, 9);
     ctx.fill();
     ctx.stroke();
 
-    // Cabin windows
-    ctx.fillStyle = "#38e8ff";
-    ctx.fillRect(-hw + 10, -hh + 7, 14, 10);
-    ctx.fillRect(hw - 24, -hh + 7, 14, 10);
+    // Cream alpine stripe
+    ctx.fillStyle = "#f4efe6";
+    ctx.fillRect(-hw + 2, 2, gondola.width - 4, 4);
+
+    // Panoramic tinted windows with warm interior glow
+    const winGrad = ctx.createLinearGradient(0, -hh + 5, 0, 1);
+    winGrad.addColorStop(0, "#63d9ff");
+    winGrad.addColorStop(1, "#ffdfa0");
+    ctx.fillStyle = winGrad;
+    ctx.beginPath();
+    ctx.roundRect(-hw + 6, -hh + 5, 13, 10, 3);
+    ctx.roundRect(-6.5, -hh + 5, 13, 10, 3);
+    ctx.roundRect(hw - 19, -hh + 5, 13, 10, 3);
+    ctx.fill();
+
+    // Window specular highlight
+    ctx.fillStyle = "rgba(255, 255, 255, 0.5)";
+    ctx.fillRect(-hw + 8, -hh + 6, 4, 7);
+    ctx.fillRect(-4.5, -hh + 6, 4, 7);
+    ctx.fillRect(hw - 17, -hh + 6, 4, 7);
+
+    // Bottom bumper skid
+    ctx.fillStyle = "#1d2d45";
+    ctx.beginPath();
+    ctx.roundRect(-hw + 6, hh - 2, gondola.width - 12, 4, 2);
+    ctx.fill();
 
     ctx.restore();
   }
