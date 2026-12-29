@@ -56,6 +56,9 @@
   let gravityDir = 0;
   let playerActionCount = 0;
 
+  // Dynamic crosswind (-1 = strong left wind, +1 = strong right wind)
+  let crosswind = 0;
+
   function registerPlayerAction() {
     playerActionCount += 1;
     if (playerActionCount >= 5) {
@@ -345,6 +348,11 @@
     const poles = getPolePositions();
     magneticLinks.length = 0;
 
+    // Smoothly oscillating crosswind with gentle gusts
+    crosswind =
+      Math.sin(timeElapsed * 0.55) * 0.65 +
+      Math.sin(timeElapsed * 1.45) * 0.35;
+
     for (const p of energyParticles) {
       let speedMod = 1;
       const sample = sampleTubePoint(p.t);
@@ -400,6 +408,10 @@
       speedMod += gravitySlope * GRAVITY_STRENGTH;
       // Subtle sag toward the current gravity direction inside the tube
       p.offset += (sample.nx * g.x + sample.ny * g.y) * 10 * dt;
+
+      // Crosswind pushes particles horizontally along the tube slope and slightly sideways
+      speedMod += tx * crosswind * p.dir * 0.32;
+      p.offset += sample.nx * crosswind * 14 * dt;
 
       p.offset *= 0.985;
       p.offset = Math.max(-8, Math.min(8, p.offset));
@@ -462,7 +474,10 @@
       Math.min(PLAY_AREA.y + PLAY_AREA.height - marginY, gondola.y)
     );
 
-    gondola.sway = moveX * 0.14 + Math.sin(timeElapsed * 2.5) * 0.02;
+    gondola.sway =
+      moveX * 0.14 +
+      crosswind * 0.08 +
+      Math.sin(timeElapsed * 2.5) * 0.02;
 
     if (gondola.invulnTimer > 0) {
       gondola.invulnTimer = Math.max(0, gondola.invulnTimer - dt);
@@ -666,9 +681,10 @@
   }
 
   function getCableYAt(x) {
-    // Gentle catenary sag between towers
+    // Gentle catenary sag plus crosswind sway between towers
     const norm = (x - WIDTH / 2) / (WIDTH / 2);
-    return gondola.cableY + (1 - norm * norm) * 14;
+    const swayOffset = Math.sin(timeElapsed * 2.2) * crosswind * 5.5;
+    return gondola.cableY + (1 - norm * norm) * (14 + swayOffset);
   }
 
   function drawSheaveWheel(x, y, radius, angle) {
@@ -757,12 +773,18 @@
     ctx.quadraticCurveTo(WIDTH / 2, gondola.cableY + 12, WIDTH, getCableYAt(WIDTH) - 9);
     ctx.stroke();
 
-    // Main haul cable with gentle sag
+    // Main haul cable with gentle sag and crosswind sway
+    const midSway = Math.sin(timeElapsed * 2.2) * crosswind * 11;
     ctx.strokeStyle = "#dce8f8";
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.moveTo(0, gondola.cableY);
-    ctx.quadraticCurveTo(WIDTH / 2, gondola.cableY + 28, WIDTH, gondola.cableY);
+    ctx.quadraticCurveTo(
+      WIDTH / 2,
+      gondola.cableY + 28 + midSway,
+      WIDTH,
+      gondola.cableY
+    );
     ctx.stroke();
   }
 
@@ -1175,8 +1197,34 @@
     ctx.restore();
   }
 
+  function drawCrosswindStreaks() {
+    const strength = Math.abs(crosswind);
+    if (strength < 0.08) return;
+
+    ctx.save();
+    ctx.strokeStyle = `rgba(220, 240, 255, ${0.12 + strength * 0.16})`;
+    ctx.lineWidth = 1.5;
+    ctx.lineCap = "round";
+
+    const dir = crosswind >= 0 ? 1 : -1;
+    for (let i = 0; i < 8; i++) {
+      const y = 96 + ((i * 61) % (HEIGHT - 130));
+      const speed = 150 + i * 22;
+      const base = (timeElapsed * speed * dir + i * 170) % (WIDTH + 160);
+      const x = base < -80 ? base + WIDTH + 160 : base - 80;
+      const len = 28 + strength * 44;
+
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + len * dir, y + 3);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function render() {
     drawBackground();
+    drawCrosswindStreaks();
     drawEnergyParticles();
     drawMagneticLinks();
     drawQuadrupole();
