@@ -400,10 +400,16 @@
     const poles = getPolePositions();
     magneticLinks.length = 0;
 
-    // Smoothly oscillating crosswind with gentle gusts
+    // Smoothly oscillating crosswind (calm in Level 1, full gusts in Level 2)
+    const windScale = level === 1 ? 0.25 : 1.0;
     crosswind =
-      Math.sin(timeElapsed * 0.55) * 0.65 +
-      Math.sin(timeElapsed * 1.45) * 0.35;
+      (Math.sin(timeElapsed * 0.55) * 0.65 +
+        Math.sin(timeElapsed * 1.45) * 0.35) *
+      windScale;
+
+    const activeObstacleCount = level === 1 ? 1 : tubeObstacles.length;
+    const activeTargetCount = level === 1 ? 1 : tubeTargets.length;
+    const levelSpeedScale = level === 1 ? 0.55 : 1.0;
 
     for (const p of energyParticles) {
       let speedMod = 1;
@@ -477,7 +483,7 @@
       if (p.hitCooldown > 0) p.hitCooldown = Math.max(0, p.hitCooldown - dt);
       if (p.targetCooldown > 0) p.targetCooldown = Math.max(0, p.targetCooldown - dt);
 
-      p.t += p.speed * p.dir * Math.max(0.28, speedMod) * dt;
+      p.t += p.speed * levelSpeedScale * p.dir * Math.max(0.28, speedMod) * dt;
       if (p.t >= 1) p.t -= 1;
       if (p.t < 0) p.t += 1;
 
@@ -487,9 +493,11 @@
 
       // Obstacle collision: reverse particle direction on contact
       if (p.hitCooldown <= 0) {
-        for (const obs of tubeObstacles) {
+        for (let oi = 0; oi < activeObstacleCount; oi++) {
+          const obs = tubeObstacles[oi];
           const os = sampleTubePoint(obs.t);
-          const sway = Math.sin(timeElapsed * 2.0 + obs.phase) * 4;
+          const sway =
+            level === 1 ? 0 : Math.sin(timeElapsed * 2.0 + obs.phase) * 4;
           const ox = os.x + os.nx * sway;
           const oy = os.y + os.ny * sway;
           if (Math.hypot(upx - ox, upy - oy) < obs.radius + p.size) {
@@ -502,7 +510,8 @@
 
       // Target area collision: award score when a particle reaches a target gate
       if (state === GameState.PLAYING && p.targetCooldown <= 0) {
-        for (const tgt of tubeTargets) {
+        for (let ti = 0; ti < activeTargetCount; ti++) {
+          const tgt = tubeTargets[ti];
           const ts = sampleTubePoint(tgt.t);
           if (Math.hypot(upx - ts.x, upy - ts.y) < tgt.radius + p.size) {
             score += 5;
@@ -1344,9 +1353,12 @@
 
   function drawTubeObstaclesAndTargets() {
     ctx.save();
+    const activeObstacleCount = level === 1 ? 1 : tubeObstacles.length;
+    const activeTargetCount = level === 1 ? 1 : tubeTargets.length;
 
     // Target areas (glowing collector rings)
-    for (const tgt of tubeTargets) {
+    for (let ti = 0; ti < activeTargetCount; ti++) {
+      const tgt = tubeTargets[ti];
       const ts = sampleTubePoint(tgt.t);
       const glow = tgt.flash > 0 ? 1 : 0.65;
       ctx.strokeStyle =
@@ -1368,9 +1380,10 @@
     }
 
     // Obstacles inside the winding tube
-    for (const obs of tubeObstacles) {
+    for (let oi = 0; oi < activeObstacleCount; oi++) {
+      const obs = tubeObstacles[oi];
       const os = sampleTubePoint(obs.t);
-      const sway = Math.sin(timeElapsed * 2.0 + obs.phase) * 4;
+      const sway = level === 1 ? 0 : Math.sin(timeElapsed * 2.0 + obs.phase) * 4;
       const ox = os.x + os.nx * sway;
       const oy = os.y + os.ny * sway;
 
