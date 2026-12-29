@@ -7,6 +7,7 @@
   const scoreEl = document.getElementById("score");
   const livesEl = document.getElementById("lives");
   const fieldStateEl = document.getElementById("field-state");
+  const gravityArrowEl = document.getElementById("gravity-arrow");
   const statusTextEl = document.getElementById("status-text");
 
   const overlayEl = document.getElementById("overlay");
@@ -60,6 +61,7 @@
     if (playerActionCount >= 5) {
       playerActionCount = 0;
       gravityDir = (gravityDir + 1) % 4;
+      updateHUD();
       statusTextEl.textContent = `Gravity rotated: ${GRAVITY_DIRS[gravityDir].label}`;
     }
   }
@@ -293,6 +295,9 @@
     scoreEl.textContent = String(score);
     livesEl.textContent = String(lives);
     fieldStateEl.textContent = polarity === 1 ? "N/S" : "S/N";
+    if (gravityArrowEl) {
+      gravityArrowEl.textContent = GRAVITY_DIRS[gravityDir].label.split(" ")[0];
+    }
   }
 
   function spawnEntity() {
