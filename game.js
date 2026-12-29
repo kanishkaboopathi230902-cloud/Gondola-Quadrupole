@@ -59,6 +59,24 @@
   const orbs = [];
   const hazards = [];
 
+  const energyParticles = [];
+  const PARTICLE_COUNT = 42;
+
+  function initEnergyParticles() {
+    energyParticles.length = 0;
+    for (let i = 0; i < PARTICLE_COUNT; i++) {
+      energyParticles.push({
+        x: PLAY_AREA.x + Math.random() * PLAY_AREA.width,
+        y: PLAY_AREA.y + Math.random() * PLAY_AREA.height,
+        vx: (Math.random() - 0.5) * 46,
+        vy: -14 - Math.random() * 28,
+        size: 1.8 + Math.random() * 2.6,
+        phase: Math.random() * Math.PI * 2,
+        speedPulse: 1.5 + Math.random() * 2.5,
+      });
+    }
+  }
+
   const clouds = [
     { x: 90, y: 58, scale: 1.0, speed: 12, alpha: 0.55 },
     { x: 340, y: 42, scale: 0.85, speed: 8, alpha: 0.42 },
@@ -172,8 +190,36 @@
     }
   }
 
+  function updateEnergyParticles(dt) {
+    for (const p of energyParticles) {
+      // Gentle magnetic deflection from the gondola's quadrupole
+      const dx = gondola.x - p.x;
+      const dy = gondola.y - p.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 140 && dist > 18) {
+        const force = (1 - dist / 140) * 60 * polarity;
+        p.vx += (dx / dist) * force * dt;
+        p.vy += (dy / dist) * force * dt;
+      }
+
+      // Soft damping so particles keep gliding smoothly
+      p.vx *= 0.992;
+      p.vy *= 0.992;
+
+      p.x += (p.vx + Math.sin(timeElapsed * 1.4 + p.phase) * 14) * dt;
+      p.y += p.vy * dt;
+
+      // Wrap smoothly inside PLAY_AREA
+      if (p.x < PLAY_AREA.x) p.x = PLAY_AREA.x + PLAY_AREA.width;
+      if (p.x > PLAY_AREA.x + PLAY_AREA.width) p.x = PLAY_AREA.x;
+      if (p.y < PLAY_AREA.y) p.y = PLAY_AREA.y + PLAY_AREA.height;
+      if (p.y > PLAY_AREA.y + PLAY_AREA.height) p.y = PLAY_AREA.y;
+    }
+  }
+
   function update(dt) {
     updateClouds(dt);
+    updateEnergyParticles(dt);
 
     if (state !== GameState.PLAYING) {
       // Gentle idle animation in menu
@@ -775,8 +821,46 @@
     }
   }
 
+  function drawEnergyParticles() {
+    ctx.save();
+    // Clip to the playing area so particles stay neatly framed
+    ctx.beginPath();
+    ctx.roundRect(
+      PLAY_AREA.x,
+      PLAY_AREA.y,
+      PLAY_AREA.width,
+      PLAY_AREA.height,
+      14
+    );
+    ctx.clip();
+
+    for (const p of energyParticles) {
+      const pulse = 0.65 + 0.35 * Math.sin(timeElapsed * p.speedPulse + p.phase);
+      const glowRadius = p.size * (3.2 + pulse * 1.6);
+
+      const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, glowRadius);
+      if (polarity === 1) {
+        grad.addColorStop(0, `rgba(220, 252, 255, ${0.9 * pulse})`);
+        grad.addColorStop(0.35, `rgba(56, 232, 255, ${0.55 * pulse})`);
+        grad.addColorStop(1, "rgba(56, 232, 255, 0)");
+      } else {
+        grad.addColorStop(0, `rgba(255, 248, 210, ${0.9 * pulse})`);
+        grad.addColorStop(0.35, `rgba(255, 190, 59, ${0.55 * pulse})`);
+        grad.addColorStop(1, "rgba(255, 190, 59, 0)");
+      }
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, glowRadius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
   function render() {
     drawBackground();
+    drawEnergyParticles();
     drawQuadrupole();
     drawEntities();
     drawGondola();
@@ -822,6 +906,7 @@
     }
   });
 
+  initEnergyParticles();
   resetGame();
   lastTime = performance.now();
   requestAnimationFrame(loop);
