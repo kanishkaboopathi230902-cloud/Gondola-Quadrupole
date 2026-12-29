@@ -102,14 +102,19 @@
     return positions;
   }
 
+  function getPoleActivationCost() {
+    return level === 2 ? 12 : POLE_ACTIVATION_COST;
+  }
+
   function togglePole(index) {
     if (index < 0 || index > 3) return;
+    const cost = getPoleActivationCost();
     if (!poleActive[index]) {
-      if (energy < POLE_ACTIVATION_COST) {
+      if (energy < cost) {
         statusTextEl.textContent = "Low energy! Collect orbs or hit targets to recharge";
         return;
       }
-      energy = Math.max(0, energy - POLE_ACTIVATION_COST);
+      energy = Math.max(0, energy - cost);
     }
     poleActive[index] = !poleActive[index];
     const activeCount = poleActive.filter(Boolean).length;
@@ -119,7 +124,7 @@
   }
 
   function alternatePolePair() {
-    const pairCost = POLE_ACTIVATION_COST * 2;
+    const pairCost = getPoleActivationCost() * 2;
     if (energy < pairCost) {
       statusTextEl.textContent = "Low energy! Collect orbs or hit targets to recharge";
       return;
@@ -425,8 +430,8 @@
     const poles = getPolePositions();
     magneticLinks.length = 0;
 
-    // Smoothly oscillating crosswind (calm in Level 1, full gusts in Level 2)
-    const windScale = level === 1 ? 0.25 : 1.0;
+    // Smoothly oscillating crosswind (calm in Level 1, stronger gusts in Level 2)
+    const windScale = level === 1 ? 0.25 : 1.6;
     crosswind =
       (Math.sin(timeElapsed * 0.55) * 0.65 +
         Math.sin(timeElapsed * 1.45) * 0.35) *
@@ -434,7 +439,7 @@
 
     const activeObstacleCount = level === 1 ? 1 : tubeObstacles.length;
     const activeTargetCount = level === 1 ? 1 : tubeTargets.length;
-    const levelSpeedScale = level === 1 ? 0.55 : 1.0;
+    const levelSpeedScale = level === 1 ? 0.55 : 1.45;
 
     for (const p of energyParticles) {
       let speedMod = 1;
