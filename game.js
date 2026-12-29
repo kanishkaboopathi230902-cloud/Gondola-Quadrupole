@@ -671,9 +671,45 @@
     return gondola.cableY + (1 - norm * norm) * 14;
   }
 
+  function drawSheaveWheel(x, y, radius, angle) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+
+    // Outer grooved steel rim
+    ctx.fillStyle = "#2b4266";
+    ctx.strokeStyle = "#cfe0f5";
+    ctx.lineWidth = Math.max(1.2, radius * 0.22);
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Rotating spokes
+    ctx.strokeStyle = "#9ab6dc";
+    ctx.lineWidth = Math.max(1, radius * 0.16);
+    const spokes = 4;
+    ctx.beginPath();
+    for (let i = 0; i < spokes; i++) {
+      const a = (i * Math.PI) / (spokes / 2);
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(a) * (radius * 0.8), Math.sin(a) * (radius * 0.8));
+    }
+    ctx.stroke();
+
+    // Center axle hub
+    ctx.fillStyle = "#eef5ff";
+    ctx.beginPath();
+    ctx.arc(0, 0, Math.max(1.6, radius * 0.28), 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
   function drawCableCarTrack() {
     // Steel lattice support towers
     const towerXs = [58, WIDTH - 58];
+    const towerWheelAngle = timeElapsed * 2.2 * polarity;
     for (const tx of towerXs) {
       const topY = gondola.cableY - 12;
       ctx.save();
@@ -704,15 +740,13 @@
       }
       ctx.stroke();
 
-      // Top crossbar & pulley sheaves
+      // Top crossbar & rotating cable-sheave wheels
       ctx.fillStyle = "#627fa8";
-      ctx.fillRect(tx - 18, topY - 4, 36, 8);
-      ctx.fillStyle = "#b8d0ef";
-      ctx.beginPath();
-      ctx.arc(tx - 10, topY + 2, 4, 0, Math.PI * 2);
-      ctx.arc(tx + 10, topY + 2, 4, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillRect(tx - 22, topY - 4, 44, 8);
       ctx.restore();
+
+      drawSheaveWheel(tx - 13, topY + 2, 7.5, towerWheelAngle);
+      drawSheaveWheel(tx + 13, topY + 2, 7.5, towerWheelAngle);
     }
 
     // Secondary guide cable
@@ -955,16 +989,15 @@
   function drawGondola() {
     const anchorY = getCableYAt(gondola.x);
 
-    // Dual-wheel trolley carriage riding on the cable
+    // Dual-wheel rotating sheave carriage riding on the cable
+    const trolleyWheelAngle = gondola.x * 0.12;
     ctx.save();
     ctx.fillStyle = "#536f99";
-    ctx.fillRect(gondola.x - 16, anchorY - 11, 32, 6);
-    ctx.fillStyle = "#dce8f8";
-    ctx.beginPath();
-    ctx.arc(gondola.x - 10, anchorY - 2, 5, 0, Math.PI * 2);
-    ctx.arc(gondola.x + 10, anchorY - 2, 5, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillRect(gondola.x - 18, anchorY - 12, 36, 6);
     ctx.restore();
+
+    drawSheaveWheel(gondola.x - 11, anchorY - 2, 6.5, trolleyWheelAngle);
+    drawSheaveWheel(gondola.x + 11, anchorY - 2, 6.5, trolleyWheelAngle);
 
     // Support hanger cable from trolley to gondola
     ctx.strokeStyle = "#c8daf2";
