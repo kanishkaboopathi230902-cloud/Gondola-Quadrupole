@@ -1015,10 +1015,32 @@
     ctx.clip();
 
     for (const p of energyParticles) {
+      const pulse = 0.7 + 0.3 * Math.sin(timeElapsed * p.speedPulse + p.phase);
+
+      // Smooth trailing tail behind each moving particle along the tube
+      const trailSteps = 3;
+      for (let s = trailSteps; s >= 1; s--) {
+        let trailT = p.t - s * 0.008 * polarity;
+        if (trailT < 0) trailT += 1;
+        if (trailT >= 1) trailT -= 1;
+        const ts = sampleTubePoint(trailT);
+        const tx = ts.x + ts.nx * p.offset;
+        const ty = ts.y + ts.ny * p.offset;
+        const alpha = (1 - s / (trailSteps + 1)) * 0.28 * pulse;
+        const tr = p.size * (1.1 - s * 0.2);
+
+        ctx.fillStyle =
+          polarity === 1
+            ? `rgba(56, 232, 255, ${alpha})`
+            : `rgba(255, 190, 59, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(tx, ty, Math.max(1, tr), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       const sample = sampleTubePoint(p.t);
       const px = sample.x + sample.nx * p.offset;
       const py = sample.y + sample.ny * p.offset;
-      const pulse = 0.7 + 0.3 * Math.sin(timeElapsed * p.speedPulse + p.phase);
       const glowRadius = p.size * (3.0 + pulse * 1.4);
 
       const grad = ctx.createRadialGradient(px, py, 0, px, py, glowRadius);
