@@ -16,8 +16,14 @@
 
   const WIDTH = canvas.width;
   const HEIGHT = canvas.height;
-  const CENTER_X = WIDTH / 2;
-  const CENTER_Y = HEIGHT / 2 + 24;
+  const PLAY_AREA = {
+    x: 42,
+    y: 118,
+    width: WIDTH - 84,
+    height: HEIGHT - 146,
+  };
+  const CENTER_X = PLAY_AREA.x + PLAY_AREA.width / 2;
+  const CENTER_Y = PLAY_AREA.y + PLAY_AREA.height / 2;
 
   const GameState = {
     MENU: "MENU",
@@ -178,12 +184,17 @@
     gondola.x += moveX * gondola.speed * dt;
     gondola.y += moveY * gondola.speed * dt;
 
-    // Clamp inside play area
-    const marginX = 64;
-    const minY = gondola.cableY + 48;
-    const maxY = HEIGHT - 54;
-    gondola.x = Math.max(marginX, Math.min(WIDTH - marginX, gondola.x));
-    gondola.y = Math.max(minY, Math.min(maxY, gondola.y));
+    // Clamp inside playing area
+    const marginX = 36;
+    const marginY = 26;
+    gondola.x = Math.max(
+      PLAY_AREA.x + marginX,
+      Math.min(PLAY_AREA.x + PLAY_AREA.width - marginX, gondola.x)
+    );
+    gondola.y = Math.max(
+      PLAY_AREA.y + marginY,
+      Math.min(PLAY_AREA.y + PLAY_AREA.height - marginY, gondola.y)
+    );
 
     gondola.sway = moveX * 0.14 + Math.sin(timeElapsed * 2.5) * 0.02;
 
@@ -261,35 +272,202 @@
     }
   }
 
-  function drawBackground() {
-    const bg = ctx.createLinearGradient(0, 0, 0, HEIGHT);
-    bg.addColorStop(0, "#0b1429");
-    bg.addColorStop(1, "#060a16");
-    ctx.fillStyle = bg;
+  function drawMountainBackground() {
+    // Twilight alpine sky
+    const sky = ctx.createLinearGradient(0, 0, 0, HEIGHT);
+    sky.addColorStop(0, "#0b1a36");
+    sky.addColorStop(0.45, "#19355c");
+    sky.addColorStop(0.78, "#294b6e");
+    sky.addColorStop(1, "#0d1629");
+    ctx.fillStyle = sky;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
-    // Subtle coordinate grid
-    ctx.strokeStyle = "rgba(88, 130, 210, 0.08)";
-    ctx.lineWidth = 1;
-    const step = 45;
+    // Distant moon glow
+    ctx.fillStyle = "rgba(220, 240, 255, 0.14)";
     ctx.beginPath();
-    for (let x = step; x < WIDTH; x += step) {
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, HEIGHT);
-    }
-    for (let y = step; y < HEIGHT; y += step) {
-      ctx.moveTo(0, y);
-      ctx.lineTo(WIDTH, y);
-    }
-    ctx.stroke();
+    ctx.arc(WIDTH * 0.78, 86, 54, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#e6f2ff";
+    ctx.beginPath();
+    ctx.arc(WIDTH * 0.78, 86, 24, 0, Math.PI * 2);
+    ctx.fill();
 
-    // Overhead gondola cable
-    ctx.strokeStyle = "#4c6294";
+    // Far mountain range
+    ctx.fillStyle = "#162a47";
+    ctx.beginPath();
+    ctx.moveTo(0, HEIGHT);
+    ctx.lineTo(0, 280);
+    ctx.lineTo(120, 170);
+    ctx.lineTo(255, 250);
+    ctx.lineTo(410, 140);
+    ctx.lineTo(560, 245);
+    ctx.lineTo(715, 165);
+    ctx.lineTo(WIDTH, 260);
+    ctx.lineTo(WIDTH, HEIGHT);
+    ctx.closePath();
+    ctx.fill();
+
+    // Near mountain range with snow caps
+    const peaks = [
+      { x: 185, y: 195, left: 40, right: 330 },
+      { x: 510, y: 175, left: 330, right: 690 },
+      { x: 800, y: 215, left: 660, right: 940 },
+    ];
+    ctx.fillStyle = "#102038";
+    ctx.beginPath();
+    ctx.moveTo(0, HEIGHT);
+    ctx.lineTo(0, 320);
+    for (const p of peaks) {
+      ctx.lineTo(p.left, 330);
+      ctx.lineTo(p.x, p.y);
+      ctx.lineTo(p.right, 335);
+    }
+    ctx.lineTo(WIDTH, 330);
+    ctx.lineTo(WIDTH, HEIGHT);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "rgba(215, 232, 250, 0.28)";
+    for (const p of peaks) {
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.x - 38, p.y + 42);
+      ctx.lineTo(p.x - 8, p.y + 30);
+      ctx.lineTo(p.x + 12, p.y + 46);
+      ctx.lineTo(p.x + 42, p.y + 40);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  function drawCableCarTrack() {
+    // Support towers
+    const towerXs = [62, WIDTH - 62];
+    ctx.strokeStyle = "#3c527a";
+    ctx.lineWidth = 6;
+    for (const tx of towerXs) {
+      ctx.beginPath();
+      ctx.moveTo(tx, HEIGHT);
+      ctx.lineTo(tx, gondola.cableY - 8);
+      ctx.stroke();
+
+      ctx.fillStyle = "#5c78a8";
+      ctx.fillRect(tx - 14, gondola.cableY - 12, 28, 8);
+    }
+
+    // Main overhead cable
+    ctx.strokeStyle = "#9bb4e0";
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.moveTo(0, gondola.cableY);
     ctx.lineTo(WIDTH, gondola.cableY);
     ctx.stroke();
+  }
+
+  function drawPlayingArea() {
+    ctx.save();
+    ctx.fillStyle = "rgba(8, 15, 30, 0.52)";
+    ctx.strokeStyle = "rgba(56, 232, 255, 0.42)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(
+      PLAY_AREA.x,
+      PLAY_AREA.y,
+      PLAY_AREA.width,
+      PLAY_AREA.height,
+      14
+    );
+    ctx.fill();
+    ctx.stroke();
+
+    // Subtle coordinate grid clipped inside playing area
+    ctx.clip();
+    ctx.strokeStyle = "rgba(88, 130, 210, 0.09)";
+    ctx.lineWidth = 1;
+    const step = 44;
+    ctx.beginPath();
+    for (let x = PLAY_AREA.x + step; x < PLAY_AREA.x + PLAY_AREA.width; x += step) {
+      ctx.moveTo(x, PLAY_AREA.y);
+      ctx.lineTo(x, PLAY_AREA.y + PLAY_AREA.height);
+    }
+    for (let y = PLAY_AREA.y + step; y < PLAY_AREA.y + PLAY_AREA.height; y += step) {
+      ctx.moveTo(PLAY_AREA.x, y);
+      ctx.lineTo(PLAY_AREA.x + PLAY_AREA.width, y);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawWindingTube() {
+    const startX = PLAY_AREA.x + 28;
+    const endX = PLAY_AREA.x + PLAY_AREA.width - 28;
+    const midY = PLAY_AREA.y + PLAY_AREA.height - 62;
+
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    const traceTube = () => {
+      ctx.beginPath();
+      ctx.moveTo(startX, midY - 75);
+      ctx.bezierCurveTo(
+        startX + 190,
+        midY - 190,
+        startX + 260,
+        midY + 60,
+        CENTER_X,
+        midY - 40
+      );
+      ctx.bezierCurveTo(
+        CENTER_X + 150,
+        midY - 140,
+        endX - 180,
+        midY + 90,
+        endX,
+        midY - 60
+      );
+    };
+
+    // Outer casing
+    traceTube();
+    ctx.strokeStyle = "rgba(22, 38, 66, 0.9)";
+    ctx.lineWidth = 34;
+    ctx.stroke();
+
+    // Glowing border
+    traceTube();
+    ctx.strokeStyle =
+      polarity === 1
+        ? "rgba(56, 232, 255, 0.55)"
+        : "rgba(255, 190, 59, 0.55)";
+    ctx.lineWidth = 26;
+    ctx.stroke();
+
+    // Inner hollow channel
+    traceTube();
+    ctx.strokeStyle = "rgba(7, 13, 26, 0.88)";
+    ctx.lineWidth = 18;
+    ctx.stroke();
+
+    // Animated dashed energy pulse along the winding tube
+    traceTube();
+    ctx.setLineDash([12, 24]);
+    ctx.lineDashOffset = -timeElapsed * 55 * polarity;
+    ctx.strokeStyle =
+      polarity === 1
+        ? "rgba(110, 247, 255, 0.85)"
+        : "rgba(255, 210, 102, 0.85)";
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawBackground() {
+    drawMountainBackground();
+    drawCableCarTrack();
+    drawPlayingArea();
+    drawWindingTube();
   }
 
   function drawQuadrupole() {
