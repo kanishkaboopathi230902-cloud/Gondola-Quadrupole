@@ -42,9 +42,10 @@
   const MAX_ENERGY = 100;
   const POLE_ACTIVATION_COST = 8;
   const LEVEL_TIMES = { 1: 90, 2: 45 };
-  const LEVEL_2_SCORE = 50;
+  const LEVEL_1_TARGET_GOAL = 8;
   let energy = MAX_ENERGY;
   let level = 1;
+  let targetsHit = 0;
   let timeLeft = LEVEL_TIMES[1];
   let lastTime = 0;
   let spawnTimer = 0;
@@ -276,6 +277,7 @@
     lives = 3;
     energy = MAX_ENERGY;
     level = 1;
+    targetsHit = 0;
     timeLeft = LEVEL_TIMES[1];
     polarity = 1;
     poleAngle = 0;
@@ -301,6 +303,28 @@
     hideOverlay();
     statusTextEl.textContent = "Playing";
     lastTime = performance.now();
+  }
+
+  function startLevel2() {
+    level = 2;
+    timeLeft = LEVEL_TIMES[2];
+    energy = MAX_ENERGY;
+    state = GameState.PLAYING;
+    hideOverlay();
+    updateHUD();
+    statusTextEl.textContent = "Level 2! Challenging timer: 45s";
+    lastTime = performance.now();
+  }
+
+  function completeLevel1() {
+    state = GameState.PAUSED;
+    updateHUD();
+    showOverlay(
+      "Level 1 Complete!",
+      `You guided all ${LEVEL_1_TARGET_GOAL} required particles into the target! Ready for Level 2?`,
+      "Start Level 2"
+    );
+    statusTextEl.textContent = "Level 1 Complete!";
   }
 
   function togglePause() {
@@ -518,6 +542,14 @@
             energy = Math.min(MAX_ENERGY, energy + 4);
             tgt.flash = 0.35;
             p.targetCooldown = 1.4;
+            if (level === 1) {
+              targetsHit += 1;
+              statusTextEl.textContent = `Level 1 target: ${targetsHit}/${LEVEL_1_TARGET_GOAL} particles`;
+              if (targetsHit >= LEVEL_1_TARGET_GOAL) {
+                completeLevel1();
+                return;
+              }
+            }
             updateHUD();
             break;
           }
@@ -545,11 +577,6 @@
 
     // Level countdown timer
     timeLeft = Math.max(0, timeLeft - dt);
-    if (level === 1 && score >= LEVEL_2_SCORE) {
-      level = 2;
-      timeLeft = LEVEL_TIMES[2];
-      statusTextEl.textContent = "Level 2! Challenging timer: 45s";
-    }
     if (timeLeft <= 0) {
       updateHUD();
       showOverlay(
@@ -1477,7 +1504,9 @@
   });
 
   startBtn.addEventListener("click", () => {
-    if (state === GameState.PAUSED) {
+    if (state === GameState.PAUSED && level === 1 && targetsHit >= LEVEL_1_TARGET_GOAL) {
+      startLevel2();
+    } else if (state === GameState.PAUSED) {
       togglePause();
     } else {
       startGame();
