@@ -45,6 +45,25 @@
   const poleActive = [true, true, true, true];
   const POLE_RADIUS = 46;
 
+  // Gravity rotates 90 degrees clockwise every 5 player actions
+  const GRAVITY_DIRS = [
+    { x: 0, y: 1, label: "↓ Down" },
+    { x: -1, y: 0, label: "← Left" },
+    { x: 0, y: -1, label: "↑ Up" },
+    { x: 1, y: 0, label: "→ Right" },
+  ];
+  let gravityDir = 0;
+  let playerActionCount = 0;
+
+  function registerPlayerAction() {
+    playerActionCount += 1;
+    if (playerActionCount >= 5) {
+      playerActionCount = 0;
+      gravityDir = (gravityDir + 1) % 4;
+      statusTextEl.textContent = `Gravity rotated: ${GRAVITY_DIRS[gravityDir].label}`;
+    }
+  }
+
   function getPoleSleeveCenter() {
     return {
       x: gondola.x,
@@ -72,6 +91,7 @@
     poleActive[index] = !poleActive[index];
     const activeCount = poleActive.filter(Boolean).length;
     statusTextEl.textContent = `Pole ${index + 1} ${poleActive[index] ? "ON" : "OFF"} (${activeCount}/4 active)`;
+    registerPlayerAction();
   }
 
   function alternatePolePair() {
@@ -89,6 +109,7 @@
       poleActive[3] = false;
       statusTextEl.textContent = "Alternate: Poles 1 & 3 active (Pair A)";
     }
+    registerPlayerAction();
   }
 
   const keys = new Set();
@@ -210,6 +231,8 @@
     lives = 3;
     polarity = 1;
     poleAngle = 0;
+    gravityDir = 0;
+    playerActionCount = 0;
     spawnTimer = 0.6;
     timeElapsed = 0;
 
@@ -365,12 +388,13 @@
       }
 
       // Gravity along the tube slope in the particle's current direction
-      // Positive when moving downhill, negative when climbing uphill
+      // Rotates 90 degrees clockwise every 5 player actions
       const GRAVITY_STRENGTH = 0.55;
-      const gravitySlope = ty * p.dir;
+      const g = GRAVITY_DIRS[gravityDir];
+      const gravitySlope = (tx * g.x + ty * g.y) * p.dir;
       speedMod += gravitySlope * GRAVITY_STRENGTH;
-      // Subtle downward sag inside the hollow tube channel
-      p.offset += sample.ny * 10 * dt;
+      // Subtle sag toward the current gravity direction inside the tube
+      p.offset += (sample.nx * g.x + sample.ny * g.y) * 10 * dt;
 
       p.offset *= 0.985;
       p.offset = Math.max(-8, Math.min(8, p.offset));
