@@ -163,10 +163,11 @@
   const PARTICLE_COUNT = 36;
   const TUBE_INNER_HALF_WIDTH = 10;
 
-  // Tube obstacles (at normalized positions along the winding tube)
+  // Tube obstacles (Level 1 uses 1 stationary; Level 2 uses all 3 swaying)
   const tubeObstacles = [
     { t: 0.32, radius: 10, phase: 0 },
-    { t: 0.68, radius: 10, phase: Math.PI / 2 },
+    { t: 0.52, radius: 9, phase: Math.PI / 3 },
+    { t: 0.72, radius: 10, phase: Math.PI / 2 },
   ];
 
   // Target areas (glowing gates along the winding tube)
@@ -824,6 +825,13 @@
     drawSnowyPeak(510, 190, 290, 745, HEIGHT, "#172d4a", "#26446b", 0.44);
     drawSnowyPeak(810, 225, 625, 1000, HEIGHT, "#1b3352", "#2b4e78", 0.4);
 
+    // Extra jagged ridge peaks for the more complex Level 2 environment
+    if (level === 2) {
+      drawSnowyPeak(95, 240, -40, 240, HEIGHT, "#132640", "#1f3d61", 0.38);
+      drawSnowyPeak(360, 220, 210, 520, HEIGHT, "#12243d", "#213f63", 0.45);
+      drawSnowyPeak(655, 205, 515, 815, HEIGHT, "#132640", "#224166", 0.46);
+    }
+
     // Snowdrifts along the bottom valley
     ctx.fillStyle = "rgba(226, 240, 252, 0.22)";
     ctx.beginPath();
@@ -1030,6 +1038,16 @@
         : "rgba(255, 210, 102, 0.42)";
     ctx.lineWidth = 3;
     ctx.stroke();
+
+    // Level 2 split-lane divider rail down the center of the winding tube
+    if (level === 2) {
+      traceTube();
+      ctx.setLineDash([18, 10]);
+      ctx.lineDashOffset = 0;
+      ctx.strokeStyle = "rgba(255, 190, 59, 0.65)";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
 
     ctx.restore();
   }
